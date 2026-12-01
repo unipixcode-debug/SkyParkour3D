@@ -1,0 +1,193 @@
+using System.Collections;
+using Unity.Cinemachine;
+using UnityEngine;
+
+namespace SkyParkour
+{
+    /// <summary>
+    /// Coordinates game-feel responses (scale pop, camera impulse, hit-stop, VFX, popups, audio).
+    /// </summary>
+    public class FeelManager : MonoBehaviour
+    {
+        [Header("References")]
+        [SerializeField] private GameLoop gameLoop;
+        [SerializeField] private ParkourPlayerController playerController;
+        [SerializeField] private Transform playerVisualProxy;
+        [SerializeField] private VfxManager vfxManager;
+        [SerializeField] private SynthesizedAudioManager audioManager;
+        [SerializeField] private CinemachineImpulseSource impulseSource;
+        [SerializeField] private GameShellUI shellUI;
+
+        [Header("Tunables")]
+        [SerializeField] private float pickupPopScale = 1.24f;
+        [SerializeField] private float pickupPopDuration = 0.16f;
+        [SerializeField] private float damageShakeForce = 0.45f;
+        [SerializeField] private float hitStopDuration = 0.06f;
+
+        private Vector3 _visualBaselineScale = Vector3.one;
+        private Coroutine _popRoutine;
+        private Coroutine _hitStopRoutine;
+
+        private void Awake()
+        {
+            if (gameLoop == null) gameLoop = FindAnyObjectByType<GameLoop>();
+            if (playerController == null) playerController = FindAnyObjectByType<ParkourPlayerController>();
+            if (vfxManager == null) vfxManager = FindAnyObjectByType<VfxManager>();
+            if (audioManager == null) audioManager = FindAnyObjectByType<SynthesizedAudioManager>();
+            if (impulseSource == null) impulseSource = GetComponent<CinemachineImpulseSource>();
+            if (shellUI == null) shellUI = FindAnyObjectByType<GameShellUI>();
+
+            if (playerVisualProxy != null)
+            {
+                _visualBaselineScale = playerVisualProxy.localScale;
+            }
+        }
+
+        private void OnEnable()
+        {
+            if (gameLoop != null)
+            {
+                gameLoop.GemCollected += OnGemCollected;
+                gameLoop.CheckpointReached += OnCheckpointReached;
+                gameLoop.PlayerDamaged += OnPlayerDamaged;
+                gameLoop.StateChanged += OnStateChanged;
+            }
+            if (playerController != null)
+            {
+                playerController.Jumped += OnPlayerJumped;
+                playerController.Landed += OnPlayerLanded;
+            }
+        }
+
+        private void OnDisable()
+        {
+            if (gameLoop != null)
+            {
+                gameLoop.GemCollected -= OnGemCollected;
+                gameLoop.CheckpointReached -= OnCheckpointReached;
+                gameLoop.PlayerDamaged -= OnPlayerDamaged;
+                gameLoop.StateChanged -= OnStateChanged;
+            }
+            if (playerController != null)
+            {
+                playerController.Jumped -= OnPlayerJumped;
+                playerController.Landed -= OnPlayerLanded;
+            }
+        }
+
+        private void OnGemCollected(Vector3 worldPos)
+        {
+            TriggerCollectorPop();
+            vfxManager?.PlayPickupBurst(worldPos);
+            FloatingTextPopup.Spawn(worldPos, "+1 GEM", Palette.Accent);
+            audioManager?.PlayPickup();
+            impulseSource?.GenerateImpulse(0.12f);
+        }
+
+        private void OnCheckpointReached(Vector3 worldPos)
+        {
+            vfxManager?.PlayPickupBurst(worldPos);
+            FloatingTextPopup.Spawn(worldPos, "CHECKPOINT!", Palette.MovingPlatform);
+            audioManager?.PlayMilestone();
+            shellUI?.TriggerMilestoneMoment("CHECKPOINT REACHED!");
+        }
+
+        private void OnPlayerDamaged(Vector3 worldPos)
+        {
+            FloatingTextPopup.Spawn(worldPos, "-1 HEART", Palette.Hazard);
+            audioManager?.PlayDamage();
+            impulseSource?.GenerateImpulse(damageShakeForce);
+            TriggerHitStop();
+        }
+
+        private void OnStateChanged(RunState state)
+        {
+            if (state == RunState.Won)
+            {
+                Vector3 pos = playerController != null ? playerController.transform.position : Vector3.zero;
+                vfxManager?.PlayMilestoneConfetti(pos + Vector3.up * 1.5f);
+                audioManager?.PlayMilestone();
+                shellUI?.TriggerMilestoneMoment("COURSE COMPLETE!");
+            }
+            else if (state == RunState.Lost)
+            {
+                audioManager?.PlayDamage();
+            }
+        }
+
+        private void OnPlayerJumped()
+        {
+            audioManager?.PlayJump();
+        }
+
+        private void OnPlayerLanded()
+        {
+            if (playerController != null)
+            {
+                vfxManager?.PlayLandPuff(playerController.transform.position);
+            }
+            audioManager?.PlayLand();
+        }
+
+        private void TriggerCollectorPop()
+        {
+            if (playerVisualProxy == null)
+            {
+                return;
+            }
+
+            if (_popRoutine != null)
+            {
+                StopCoroutine(_popRoutine);
+                playerVisualProxy.localScale = _visualBaselineScale;
+            }
+            _popRoutine = StartCoroutine(PopCoroutine());
+        }
+
+        private IEnumerator PopCoroutine()
+        {
+            Vector3 peak = _visualBaselineScale * pickupPopScale;
+            yield return Ease.Tween(pickupPopDuration * 0.4f, t =>
+            {
+                if (playerVisualProxy != null)
+                {
+                    playerVisualProxy.localScale = Vector3.Lerp(_visualBaselineScale, peak, t);
+                }
+            }, Ease.OutCubic, unscaled: true);
+
+            yield return Ease.Tween(pickupPopDuration * 0.6f, t =>
+            {
+                if (playerVisualProxy != null)
+                {
+                    playerVisualProxy.localScale = Vector3.LerpUnclamped(peak, _visualBaselineScale, t);
+                }
+            }, Ease.OutBack, unscaled: true);
+
+            if (playerVisualProxy != null)
+            {
+                playerVisualProxy.localScale = _visualBaselineScale;
+            }
+            _popRoutine = null;
+        }
+
+        private void TriggerHitStop()
+        {
+            if (_hitStopRoutine != null)
+            {
+                StopCoroutine(_hitStopRoutine);
+            }
+            _hitStopRoutine = StartCoroutine(HitStopCoroutine());
+        }
+
+        private IEnumerator HitStopCoroutine()
+        {
+            Time.timeScale = 0.05f;
+            yield return new WaitForSecondsRealtime(hitStopDuration);
+            if (gameLoop == null || gameLoop.State == RunState.Running)
+            {
+                Time.timeScale = 1f;
+            }
+            _hitStopRoutine = null;
+        }
+    }
+}

@@ -141,3 +141,6 @@ crashlytics-build.properties
 AgentScripts/
 Screenshots/
 
+
+Assets/Captures/
+Assets/Captures.meta
