@@ -22,6 +22,18 @@ namespace SkyParkour
         public static readonly Color UiSurface = FromHex("#1E2B44");
         public static readonly Color UiText = FromHex("#FFF9EE");
 
+        // Human & athletic attire colors
+        public static readonly Color SkinTone = FromHex("#E2A882");
+        public static readonly Color SkinShadow = FromHex("#C98B66");
+        public static readonly Color HairDark = FromHex("#2A211C");
+        public static readonly Color EyeWhite = FromHex("#F7F9FC");
+        public static readonly Color EyeIris = FromHex("#2B5D8C");
+        public static readonly Color LipTone = FromHex("#B86B5E");
+        public static readonly Color ShortsFabric = FromHex("#24344D");
+        public static readonly Color ShortsStripe = FromHex("#FFD23F");
+        public static readonly Color SneakerSole = FromHex("#F5F2EB");
+        public static readonly Color SneakerAccent = FromHex("#FF7A3D");
+
         private static Color FromHex(string hex)
         {
             if (ColorUtility.TryParseHtmlString(hex, out Color color))
