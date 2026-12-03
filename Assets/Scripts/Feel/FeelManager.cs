@@ -56,6 +56,7 @@ namespace SkyParkour
             {
                 playerController.Jumped += OnPlayerJumped;
                 playerController.Landed += OnPlayerLanded;
+                playerController.SlideTick += OnSlideTick;
             }
         }
 
@@ -72,6 +73,7 @@ namespace SkyParkour
             {
                 playerController.Jumped -= OnPlayerJumped;
                 playerController.Landed -= OnPlayerLanded;
+                playerController.SlideTick -= OnSlideTick;
             }
         }
 
@@ -127,6 +129,11 @@ namespace SkyParkour
                 vfxManager?.PlayLandPuff(playerController.transform.position);
             }
             audioManager?.PlayLand();
+        }
+
+        private void OnSlideTick(Vector3 worldPos)
+        {
+            vfxManager?.PlayLandPuff(worldPos);
         }
 
         private void TriggerCollectorPop()

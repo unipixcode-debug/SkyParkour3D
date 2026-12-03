@@ -25,7 +25,7 @@ namespace SkyParkour
         [SerializeField] private int maxLives = 3;
 
         [Header("Spawn")]
-        [SerializeField] private Vector3 initialSpawnPosition = new Vector3(0f, 1.2f, 0f);
+        [SerializeField] private Vector3 initialSpawnPosition = new Vector3(0f, 5.3f, -1.0f);
 
         public RunState State { get; private set; } = RunState.Ready;
         public int TotalGems => totalGems;

@@ -34,6 +34,11 @@ namespace SkyParkour
         public static readonly Color SneakerSole = FromHex("#F5F2EB");
         public static readonly Color SneakerAccent = FromHex("#FF7A3D");
 
+        // Wooden slide colors
+        public static readonly Color WoodPlank = FromHex("#A66A38");
+        public static readonly Color WoodDark = FromHex("#6E4220");
+        public static readonly Color WoodTrim = FromHex("#C98C52");
+
         private static Color FromHex(string hex)
         {
             if (ColorUtility.TryParseHtmlString(hex, out Color color))

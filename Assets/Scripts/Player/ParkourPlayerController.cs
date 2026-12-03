@@ -35,15 +35,19 @@ namespace SkyParkour
         private bool _wasGrounded = true;
         private float _invulnerableTimer;
         private MovingPlatform _standingPlatform;
+        private WoodenSlide _activeSlide;
+        private float _slideTickTimer;
 
         private Vector2? _overrideMove;
         private bool _overrideJump;
 
         public Vector3 CurrentVelocity => new Vector3(_horizontalVel.x, _verticalVel, _horizontalVel.z);
         public bool IsGrounded => _controller != null && _controller.isGrounded;
+        public bool IsSliding => _activeSlide != null && _verticalVel <= 2f;
 
         public event System.Action Jumped;
         public event System.Action Landed;
+        public event System.Action<Vector3> SlideTick;
 
         private void Awake()
         {
@@ -155,6 +159,60 @@ namespace SkyParkour
                 moveDir.Normalize();
             }
 
+            if (IsSliding)
+            {
+                Vector3 slideDir = _activeSlide.SlideDirection;
+                Vector3 slideFlat = _activeSlide.SlideFlatForward;
+                Vector3 slideRight = Vector3.Cross(Vector3.up, slideFlat).normalized;
+                float steer = Vector3.Dot(moveDir, slideRight) * _activeSlide.SteerSpeed;
+
+                if (jumpPressed)
+                {
+                    float launchSpeed = _activeSlide.SlideSpeed;
+                    _activeSlide = null;
+                    _verticalVel = jumpSpeed;
+                    _horizontalVel = slideFlat * launchSpeed;
+                    _controller.Move((_horizontalVel + Vector3.up * _verticalVel) * Time.deltaTime);
+                    motionRig?.SetSliding(false);
+                    motionRig?.TriggerJump();
+                    Jumped?.Invoke();
+                }
+                else
+                {
+                    Vector3 slideMotion = slideDir * _activeSlide.SlideSpeed + slideRight * steer + new Vector3(0f, -2.5f, 0f);
+                    _horizontalVel = slideFlat * _activeSlide.SlideSpeed + slideRight * steer;
+                    _verticalVel = slideDir.y * _activeSlide.SlideSpeed;
+                    _controller.Move(slideMotion * Time.deltaTime);
+
+                    if (slideFlat.sqrMagnitude > 0.01f)
+                    {
+                        Quaternion slideRot = Quaternion.LookRotation(slideFlat, Vector3.up);
+                        transform.rotation = Quaternion.Slerp(transform.rotation, slideRot, 1f - Mathf.Exp(-turnSpeed * Time.deltaTime));
+                    }
+
+                    _slideTickTimer += Time.deltaTime;
+                    if (_slideTickTimer >= 0.18f)
+                    {
+                        _slideTickTimer = 0f;
+                        SlideTick?.Invoke(transform.position);
+                    }
+
+                    if (motionRig != null)
+                    {
+                        motionRig.SetSliding(true);
+                        motionRig.SetLocomotion(_horizontalVel, _activeSlide.SlideSpeed, true);
+                    }
+                }
+
+                if (transform.position.y < fallKillY)
+                {
+                    HandleFallRespawn();
+                }
+                return;
+            }
+
+            motionRig?.SetSliding(false);
+
             float accelRate = grounded ? acceleration : acceleration * airControl;
             Vector3 targetHoriz = moveDir * moveSpeed;
             _horizontalVel = Vector3.MoveTowards(_horizontalVel, targetHoriz, accelRate * Time.deltaTime);
@@ -193,18 +251,71 @@ namespace SkyParkour
             }
         }
 
-        public void ApplyHazardKnockback()
+        public void SetActiveSlide(WoodenSlide slide)
         {
-            if (_invulnerableTimer > 0f || gameLoop == null || gameLoop.State != RunState.Running)
+            if (slide != null)
+            {
+                _activeSlide = slide;
+                _standingPlatform = null;
+            }
+        }
+
+        public void ClearActiveSlide(WoodenSlide slide)
+        {
+            if (_activeSlide == slide)
+            {
+                _activeSlide = null;
+            }
+        }
+
+        public void ApplyHazardKnockback(Vector3? pushDirection = null)
+        {
+            if (gameLoop == null || gameLoop.State != RunState.Running)
+            {
+                return;
+            }
+
+            if (pushDirection.HasValue && pushDirection.Value.sqrMagnitude > 0.001f)
+            {
+                Vector3 dir = pushDirection.Value;
+                dir.y = 0f;
+                if (dir.sqrMagnitude > 0.001f)
+                {
+                    dir.Normalize();
+                    _horizontalVel = dir * 9.0f;
+                    _verticalVel = Mathf.Max(_verticalVel, 4.2f);
+                    _activeSlide = null;
+                    _standingPlatform = null;
+                    _controller.Move((dir * 0.45f + Vector3.up * 0.08f));
+                }
+            }
+
+            if (_invulnerableTimer > 0f)
             {
                 return;
             }
 
             _invulnerableTimer = 0.85f;
             gameLoop.DamagePlayer(transform.position);
-            if (gameLoop.State == RunState.Running)
+            if (!pushDirection.HasValue && gameLoop.State == RunState.Running)
             {
                 TeleportTo(gameLoop.CurrentRespawnPosition);
+            }
+        }
+
+        private void OnControllerColliderHit(ControllerColliderHit hit)
+        {
+            var sweeper = hit.collider.GetComponentInParent<HazardSweeper>();
+            if (sweeper != null)
+            {
+                Vector3 pushDir = hit.normal;
+                pushDir.y = 0f;
+                if (pushDir.sqrMagnitude < 0.001f)
+                {
+                    pushDir = (transform.position - sweeper.transform.position);
+                    pushDir.y = 0f;
+                }
+                ApplyHazardKnockback(pushDir);
             }
         }
 
@@ -215,6 +326,7 @@ namespace SkyParkour
             _horizontalVel = Vector3.zero;
             _verticalVel = 0f;
             _standingPlatform = null;
+            _activeSlide = null;
             _controller.enabled = true;
         }
 
@@ -222,7 +334,7 @@ namespace SkyParkour
         {
             if (gameLoop == null)
             {
-                TeleportTo(new Vector3(0f, 1.2f, 0f));
+                TeleportTo(new Vector3(0f, 5.3f, -1.0f));
                 return;
             }
 
