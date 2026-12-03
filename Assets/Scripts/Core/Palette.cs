@@ -39,6 +39,16 @@ namespace SkyParkour
         public static readonly Color WoodDark = FromHex("#6E4220");
         public static readonly Color WoodTrim = FromHex("#C98C52");
 
+        // Space backdrop colors
+        public static readonly Color SpaceVoid = FromHex("#060916");
+        public static readonly Color SpaceNebulaPurple = FromHex("#8C3BFF");
+        public static readonly Color SpaceNebulaCyan = FromHex("#2CE6FF");
+        public static readonly Color SpaceCrimsonMoon = FromHex("#FF3B4E");
+        public static readonly Color SpaceStarGold = FromHex("#FFD97D");
+        public static readonly Color SpaceAmbientSky = FromHex("#3B4C8A");
+        public static readonly Color SpaceAmbientEquator = FromHex("#241C47");
+        public static readonly Color SpaceAmbientGround = FromHex("#121A30");
+
         private static Color FromHex(string hex)
         {
             if (ColorUtility.TryParseHtmlString(hex, out Color color))
