@@ -1,3 +1,4 @@
+using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -5,50 +6,36 @@ using UnityEngine.UI;
 namespace SkyParkour
 {
     /// <summary>
-    /// Floating 360-degree analog virtual joystick whose deflection distance smoothly scales movement speed.
+    /// Floating 360-degree stepped virtual joystick (%30, %50, %75, %90 speed tiers across a wide drag throw).
     /// </summary>
     public class VirtualJoystick : MonoBehaviour, IPointerDownHandler, IDragHandler, IPointerUpHandler
     {
+        [Header("References")]
         [SerializeField] private RectTransform touchZone;
         [SerializeField] private RectTransform joystickBase;
         [SerializeField] private RectTransform joystickKnob;
         [SerializeField] private Image knobGraphic;
-        [SerializeField] private float maxRadius = 110f;
-        [SerializeField] private float deadZone = 0.08f;
+        [SerializeField] private TextMeshProUGUI speedLabel;
+
+        [Header("Stepped Speed Throw")]
+        [SerializeField] private float visualRadius = 115f;
+        [SerializeField] private float fullSpeedRadius = 260f;
+        [SerializeField] private float deadZone = 0.10f;
         [SerializeField] private bool floatingOrigin = true;
+
+        [Header("Tier Colors")]
         [SerializeField] private Color idleKnobColor;
-        [SerializeField] private Color activeKnobColor;
-        [SerializeField] private Color sprintKnobColor;
+        [SerializeField] private Color tier1Color;
+        [SerializeField] private Color tier2Color;
+        [SerializeField] private Color tier3Color;
+        [SerializeField] private Color tier4Color;
 
         private int _activePointerId = -999;
         private Vector2 _restBaseAnchoredPos;
         private bool _hasRestPos;
 
         public Vector2 Value { get; private set; }
-
-        public void Configure(
-            RectTransform zone,
-            RectTransform baseRect,
-            RectTransform knobRect,
-            Image knobImg,
-            Color idleColor,
-            Color activeColor,
-            Color sprintColor)
-        {
-            touchZone = zone;
-            joystickBase = baseRect;
-            joystickKnob = knobRect;
-            knobGraphic = knobImg;
-            idleKnobColor = idleColor;
-            activeKnobColor = activeColor;
-            sprintKnobColor = sprintColor;
-            if (joystickBase != null)
-            {
-                _restBaseAnchoredPos = joystickBase.anchoredPosition;
-                _hasRestPos = true;
-            }
-            ResetVisuals();
-        }
+        public int CurrentSpeedPercent => Mathf.RoundToInt(Value.magnitude * 100f);
 
         private void Awake()
         {
@@ -61,6 +48,7 @@ namespace SkyParkour
                 _restBaseAnchoredPos = joystickBase.anchoredPosition;
                 _hasRestPos = true;
             }
+            EnsureDefaultColors();
             ResetVisuals();
         }
 
@@ -81,9 +69,8 @@ namespace SkyParkour
             {
                 if (RectTransformUtility.ScreenPointToLocalPointInRectangle(touchZone, eventData.position, eventData.pressEventCamera, out Vector2 localPt))
                 {
-                    // Convert localPt (relative to touchZone pivot) to anchoredPosition relative to joystickBase anchors (0,0)
                     Rect r = touchZone.rect;
-                    float pad = maxRadius * 0.6f;
+                    float pad = visualRadius * 0.6f;
                     float xFromLeft = Mathf.Clamp(localPt.x - r.xMin, pad, Mathf.Max(pad, r.width - pad));
                     float yFromBot = Mathf.Clamp(localPt.y - r.yMin, pad, Mathf.Max(pad, r.height - pad));
                     joystickBase.anchoredPosition = new Vector2(xFromLeft, yFromBot);
@@ -123,27 +110,55 @@ namespace SkyParkour
                 return;
             }
 
-            float radius = Mathf.Max(10f, maxRadius);
-            Vector2 clamped = Vector2.ClampMagnitude(offset, radius);
-            joystickKnob.anchoredPosition = clamped;
+            float vRadius = Mathf.Max(20f, visualRadius);
+            joystickKnob.anchoredPosition = Vector2.ClampMagnitude(offset, vRadius);
 
-            float rawMag = clamped.magnitude / radius;
-            if (rawMag <= deadZone)
+            float fRadius = Mathf.Max(40f, fullSpeedRadius);
+            float normDist = offset.magnitude / fRadius;
+
+            float gear;
+            string tierText;
+            Color tierColor;
+
+            if (normDist < deadZone)
             {
-                Value = Vector2.zero;
-                if (knobGraphic != null)
-                {
-                    knobGraphic.color = activeKnobColor;
-                }
+                gear = 0f;
+                tierText = string.Empty;
+                tierColor = idleKnobColor;
+            }
+            else if (normDist < 0.35f)
+            {
+                gear = 0.30f;
+                tierText = "%30";
+                tierColor = tier1Color;
+            }
+            else if (normDist < 0.62f)
+            {
+                gear = 0.50f;
+                tierText = "%50";
+                tierColor = tier2Color;
+            }
+            else if (normDist < 0.88f)
+            {
+                gear = 0.75f;
+                tierText = "%75";
+                tierColor = tier3Color;
             }
             else
             {
-                float t = Mathf.InverseLerp(deadZone, 1f, rawMag);
-                Value = clamped.normalized * t;
-                if (knobGraphic != null)
-                {
-                    knobGraphic.color = Color.Lerp(activeKnobColor, sprintKnobColor, t);
-                }
+                gear = 0.90f;
+                tierText = "%90";
+                tierColor = tier4Color;
+            }
+
+            Value = gear > 0f && offset.sqrMagnitude > 0.0001f ? offset.normalized * gear : Vector2.zero;
+            if (knobGraphic != null)
+            {
+                knobGraphic.color = tierColor;
+            }
+            if (speedLabel != null)
+            {
+                speedLabel.text = tierText;
             }
         }
 
@@ -168,6 +183,23 @@ namespace SkyParkour
             {
                 knobGraphic.color = idleKnobColor;
             }
+            if (speedLabel != null)
+            {
+                speedLabel.text = string.Empty;
+            }
+        }
+
+        private void EnsureDefaultColors()
+        {
+            if (idleKnobColor.a < 0.01f)
+            {
+                idleKnobColor = Palette.SpaceNebulaCyan;
+                idleKnobColor.a = 0.80f;
+            }
+            if (tier1Color.a < 0.01f) tier1Color = Palette.SpaceNebulaCyan;
+            if (tier2Color.a < 0.01f) tier2Color = Palette.MovingPlatform;
+            if (tier3Color.a < 0.01f) tier3Color = Palette.Accent;
+            if (tier4Color.a < 0.01f) tier4Color = Palette.PlayerPrimary;
         }
     }
 }

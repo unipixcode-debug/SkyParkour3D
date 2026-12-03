@@ -216,9 +216,7 @@ namespace SkyParkour
             motionRig?.SetSliding(false);
 
             float accelRate = grounded ? acceleration : acceleration * airControl;
-            float mag = Mathf.Clamp01(moveDir.magnitude);
-            float speedScale = mag > 0.01f ? Mathf.Lerp(0.18f, 1.18f, mag) : 0f;
-            Vector3 targetHoriz = mag > 0.01f ? (moveDir / mag) * (moveSpeed * speedScale) : Vector3.zero;
+            Vector3 targetHoriz = moveDir * moveSpeed;
             _horizontalVel = Vector3.MoveTowards(_horizontalVel, targetHoriz, accelRate * Time.deltaTime);
 
             if (moveDir.sqrMagnitude > 0.01f)
