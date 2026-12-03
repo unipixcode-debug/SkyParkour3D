@@ -40,6 +40,8 @@ namespace SkyParkour
 
         private Vector2? _overrideMove;
         private bool _overrideJump;
+        private Vector2 _touchMove;
+        private bool _touchJumpQueued;
 
         public Vector3 CurrentVelocity => new Vector3(_horizontalVel.x, _verticalVel, _horizontalVel.z);
         public bool IsGrounded => _controller != null && _controller.isGrounded;
@@ -319,6 +321,10 @@ namespace SkyParkour
             }
         }
 
+        public void SetTouchMove(Vector2 move) => _touchMove = move;
+
+        public void TriggerTouchJump() => _touchJumpQueued = true;
+
         public void TeleportTo(Vector3 targetPos)
         {
             _controller.enabled = false;
@@ -377,18 +383,22 @@ namespace SkyParkour
             move = Vector2.zero;
             jumpPressed = false;
             var kb = Keyboard.current;
-            if (kb == null)
+            if (kb != null)
             {
-                return;
+                if (kb.wKey.isPressed || kb.upArrowKey.isPressed) move.y += 1f;
+                if (kb.sKey.isPressed || kb.downArrowKey.isPressed) move.y -= 1f;
+                if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) move.x += 1f;
+                if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) move.x -= 1f;
+                jumpPressed = kb.spaceKey.wasPressedThisFrame;
             }
 
-            if (kb.wKey.isPressed || kb.upArrowKey.isPressed) move.y += 1f;
-            if (kb.sKey.isPressed || kb.downArrowKey.isPressed) move.y -= 1f;
-            if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) move.x += 1f;
-            if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) move.x -= 1f;
-
+            move += _touchMove;
             if (move.sqrMagnitude > 1f) move.Normalize();
-            jumpPressed = kb.spaceKey.wasPressedThisFrame;
+            if (_touchJumpQueued)
+            {
+                jumpPressed = true;
+                _touchJumpQueued = false;
+            }
         }
     }
 }
