@@ -3,11 +3,12 @@ using UnityEngine;
 namespace SkyParkour
 {
     /// <summary>
-    /// Reads held directional touch buttons and jump presses and feeds ParkourPlayerController.
+    /// Reads floating virtual joystick deflection (or fallback touch buttons) and jump presses for ParkourPlayerController.
     /// </summary>
     public class MobileTouchControls : MonoBehaviour
     {
         [SerializeField] private ParkourPlayerController playerController;
+        [SerializeField] private VirtualJoystick joystick;
         [SerializeField] private TouchHoldButton upButton;
         [SerializeField] private TouchHoldButton downButton;
         [SerializeField] private TouchHoldButton leftButton;
@@ -46,12 +47,20 @@ namespace SkyParkour
                 return;
             }
 
-            Vector2 move = Vector2.zero;
-            if (upButton != null && upButton.IsPressed) move.y += 1f;
-            if (downButton != null && downButton.IsPressed) move.y -= 1f;
-            if (rightButton != null && rightButton.IsPressed) move.x += 1f;
-            if (leftButton != null && leftButton.IsPressed) move.x -= 1f;
-            if (move.sqrMagnitude > 1f) move.Normalize();
+            Vector2 move;
+            if (joystick != null)
+            {
+                move = joystick.Value;
+            }
+            else
+            {
+                move = Vector2.zero;
+                if (upButton != null && upButton.IsPressed) move.y += 1f;
+                if (downButton != null && downButton.IsPressed) move.y -= 1f;
+                if (rightButton != null && rightButton.IsPressed) move.x += 1f;
+                if (leftButton != null && leftButton.IsPressed) move.x -= 1f;
+                if (move.sqrMagnitude > 1f) move.Normalize();
+            }
 
             playerController.SetTouchMove(move);
         }

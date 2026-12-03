@@ -6,8 +6,8 @@
   },
   "outcome": "success",
   "exitCode": 0,
-  "startedAt": "2026-12-03T19:27:49.777Z",
-  "endedAt": "2026-12-03T19:32:17.563Z",
+  "startedAt": "2026-12-03T20:05:54.299Z",
+  "endedAt": "2026-12-03T20:10:23.163Z",
   "editor": {
     "version": "6000.6.11f1",
     "changeset": "34837772f4f8",
@@ -17,20 +17,24 @@
     "target": "WebGL",
     "profile": "Assets/Settings/Build Profiles/WebGL.asset",
     "outputPath": "docs",
-    "logFile": "Logs/build-WebGL-1796326069607.log"
+    "logFile": "Logs/build-WebGL-1796328354123.log"
   },
   "source": {
     "vcs": "git",
-    "revision": "3c0c96b0c8eece96af6a8b37f77a32583349cf52",
+    "revision": "7ec3a3232e94ddc5e53daa71ed76aeb6a5f92627",
     "dirty": true
   },
   "packages": {
     "source": "packages-lock.json",
     "entries": {
+      "com.unity.2d.sprite": "1.0.0",
+      "com.unity.ai.assistant": "2.23.0-pre.1",
+      "com.unity.ai.inference": "2.6.1",
       "com.unity.burst": "2.0.0",
       "com.unity.cinemachine": "6.6.0",
       "com.unity.collab-proxy": "2.14.0",
       "com.unity.collections": "6.6.0",
+      "com.unity.dt.app-ui": "2.3.2",
       "com.unity.ext.nunit": "2.1.0",
       "com.unity.graph-authoring": "1.0.0",
       "com.unity.ide.rider": "3.1.0",
