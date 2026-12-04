@@ -144,3 +144,8 @@ Screenshots/
 
 Assets/Captures/
 Assets/Captures.meta
+
+# Large source PSD files (exceed GitHub 100MB limit)
+Assets/USS-Virginia/PSD File/
+*.psd
+*.psd.meta
