@@ -7,12 +7,30 @@ namespace SkyParkour
     /// </summary>
     public static class PlayerProgressBank
     {
+        private const string GemsKey = "SkyParkour_BankGems";
         private const string DiamondsKey = "SkyParkour_BankDiamonds";
         private const string CoinsKey = "SkyParkour_BankCoins";
+        private const string SilversKey = "SkyParkour_BankSilvers";
         private const string FlowersGiftedKey = "SkyParkour_FlowersGifted";
         private const string UnlockedLevelKey = "SkyParkour_UnlockedLevel";
+        private const string BonusLivesKey = "SkyParkour_BonusLives";
         private const string OwnedPrefix = "SkyParkour_WardrobeOwned_";
         private const string EquippedPrefix = "SkyParkour_WardrobeEq_";
+
+        public const int GemExchangeCost = 20;
+        public const int GoldExchangeCost = 5;
+        public const int SilverExchangeCost = 10;
+        public const int MaxBonusLives = 10;
+
+        public static int TotalGems
+        {
+            get => PlayerPrefs.GetInt(GemsKey, 0);
+            private set
+            {
+                PlayerPrefs.SetInt(GemsKey, Mathf.Max(0, value));
+                PlayerPrefs.Save();
+            }
+        }
 
         public static int TotalDiamonds
         {
@@ -32,6 +50,33 @@ namespace SkyParkour
                 PlayerPrefs.SetInt(CoinsKey, Mathf.Max(0, value));
                 PlayerPrefs.Save();
             }
+        }
+
+        public static int TotalSilvers
+        {
+            get => PlayerPrefs.GetInt(SilversKey, 0);
+            private set
+            {
+                PlayerPrefs.SetInt(SilversKey, Mathf.Max(0, value));
+                PlayerPrefs.Save();
+            }
+        }
+
+        public static int BonusLives
+        {
+            get => Mathf.Clamp(PlayerPrefs.GetInt(BonusLivesKey, 0), 0, MaxBonusLives);
+            private set
+            {
+                PlayerPrefs.SetInt(BonusLivesKey, Mathf.Clamp(value, 0, MaxBonusLives));
+                PlayerPrefs.Save();
+            }
+        }
+
+        public static bool AddLevelClearBonusLife()
+        {
+            if (BonusLives >= MaxBonusLives) return false;
+            BonusLives += 1;
+            return true;
         }
 
         public static int FlowersGifted
@@ -78,10 +123,67 @@ namespace SkyParkour
             return true;
         }
 
+        public static void AddGems(int amount)
+        {
+            if (amount <= 0) return;
+            TotalGems += amount;
+        }
+
+        public static bool TrySpendGems(int cost)
+        {
+            if (cost <= 0) return true;
+            if (TotalGems < cost) return false;
+            TotalGems -= cost;
+            return true;
+        }
+
         public static void AddCoins(int amount)
         {
             if (amount <= 0) return;
             TotalCoins += amount;
+        }
+
+        public static bool TrySpendCoins(int cost)
+        {
+            if (cost <= 0) return true;
+            if (TotalCoins < cost) return false;
+            TotalCoins -= cost;
+            return true;
+        }
+
+        public static void AddSilvers(int amount)
+        {
+            if (amount <= 0) return;
+            TotalSilvers += amount;
+        }
+
+        public static bool TrySpendSilvers(int cost)
+        {
+            if (cost <= 0) return true;
+            if (TotalSilvers < cost) return false;
+            TotalSilvers -= cost;
+            return true;
+        }
+
+        public static bool TryExchangeGemsForDiamond()
+        {
+            if (!TrySpendGems(GemExchangeCost)) return false;
+            AddDiamonds(1);
+            return true;
+        }
+
+        public static bool TryExchangeGoldForDiamond()
+        {
+            if (!TrySpendCoins(GoldExchangeCost)) return false;
+            AddDiamonds(1);
+            return true;
+        }
+
+        public static bool TryExchangeSilverForDiamond()
+        {
+            if (!TrySpendSilvers(SilverExchangeCost)) return false;
+            AddDiamonds(1);
+            return true;
         }
 
         public static void MarkFlowerGifted()
@@ -124,10 +226,13 @@ namespace SkyParkour
 
         public static void ResetAll()
         {
+            PlayerPrefs.DeleteKey(GemsKey);
             PlayerPrefs.DeleteKey(DiamondsKey);
             PlayerPrefs.DeleteKey(CoinsKey);
+            PlayerPrefs.DeleteKey(SilversKey);
             PlayerPrefs.DeleteKey(FlowersGiftedKey);
             PlayerPrefs.DeleteKey(UnlockedLevelKey);
+            PlayerPrefs.DeleteKey(BonusLivesKey);
             string[] slots = { "hat", "outfit", "pants", "boots" };
             for (int i = 0; i < slots.Length; i++)
             {

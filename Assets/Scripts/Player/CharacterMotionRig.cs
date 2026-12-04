@@ -67,6 +67,7 @@ namespace SkyParkour
         private bool _isSlidingUnder;
         private bool _isInMud;
         private bool _isCarryingRock;
+        private bool _isHoldingGirlHand;
         private Coroutine _squashRoutine;
         private Coroutine _swingRoutine;
 
@@ -112,6 +113,8 @@ namespace SkyParkour
         public void SetInMud(bool inMud) => _isInMud = inMud;
 
         public void SetCarryingRock(bool carrying) => _isCarryingRock = carrying;
+
+        public void SetHoldingGirlHand(bool holding) => _isHoldingGirlHand = holding;
 
         public void TriggerStaffSwing()
         {
@@ -269,6 +272,13 @@ namespace SkyParkour
                 lArmX = Mathf.Lerp(lArmX, -38f, swingWave);
                 lArmY = 22f * swingWave;
                 lElbowX = Mathf.Lerp(lElbowX, -42f, swingWave);
+            }
+            else if (_isHoldingGirlHand)
+            {
+                lArmX = 18f;
+                lArmY = -12f;
+                armSpreadZ = Mathf.Max(armSpreadZ, 12f);
+                lElbowX = -16f;
             }
 
             if (leftArm != null) leftArm.localRotation = _leftUpperArmBaseRot * Quaternion.Euler(lArmX, lArmY, armSpreadZ);

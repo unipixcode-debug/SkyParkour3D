@@ -75,6 +75,12 @@ namespace SkyParkour
         public static readonly Color WardrobeRoyal = FromHex("#2C5BE0");
         public static readonly Color WardrobeGold = FromHex("#F5C542");
         public static readonly Color WardrobeLeather = FromHex("#3A2A22");
+        public static readonly Color HealthGreen = FromHex("#2EDB6B");
+        public static readonly Color HealthYellow = FromHex("#FFD43B");
+        public static readonly Color HealthRed = FromHex("#FF3344");
+        public static readonly Color QuitButtonRed = FromHex("#B83244");
+        public static readonly Color SilverCoin = FromHex("#DCE4F0");
+        public static readonly Color ExchangeButtonBg = FromHex("#1D4E6B");
 
         private static Color FromHex(string hex)
         {

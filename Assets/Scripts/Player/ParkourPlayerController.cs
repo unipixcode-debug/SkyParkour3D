@@ -36,6 +36,7 @@ namespace SkyParkour
         private bool _wasGrounded = true;
         private float _invulnerableTimer;
         private MovingPlatform _standingPlatform;
+        private SecretElevator _standingElevator;
         private WoodenSlide _activeSlide;
         private MudPit _activeMud;
         private CarryableRock _carriedRock;
@@ -163,6 +164,7 @@ namespace SkyParkour
             {
                 _coyoteTimer -= Time.deltaTime;
                 _standingPlatform = null;
+                _standingElevator = null;
             }
 
             // Crouch & slide-under transition (with overhead clearance guard before standing up)
@@ -205,6 +207,7 @@ namespace SkyParkour
                 _jumpBufferTimer = 0f;
                 _coyoteTimer = 0f;
                 _standingPlatform = null;
+                _standingElevator = null;
                 _crouchSlideTimer = 0f;
                 motionRig?.TriggerJump();
                 Jumped?.Invoke();
@@ -317,8 +320,13 @@ namespace SkyParkour
             }
 
             _verticalVel += gravity * Time.deltaTime;
+            if (_standingElevator != null && _standingElevator.IsMoving && !_overrideJump && !jumpPressed)
+            {
+                _verticalVel = Mathf.Min(_verticalVel, -4.5f);
+            }
 
-            Vector3 platformDelta = _standingPlatform != null ? _standingPlatform.CurrentDelta : Vector3.zero;
+            Vector3 platformDelta = (_standingPlatform != null ? _standingPlatform.CurrentDelta : Vector3.zero)
+                + (_standingElevator != null ? _standingElevator.CurrentDelta : Vector3.zero);
             Vector3 motion = (_horizontalVel + new Vector3(0f, _verticalVel, 0f)) * Time.deltaTime + platformDelta;
             _controller.Move(motion);
 
@@ -380,6 +388,7 @@ namespace SkyParkour
                     _verticalVel = Mathf.Max(_verticalVel, 4.2f);
                     _activeSlide = null;
                     _standingPlatform = null;
+                    _standingElevator = null;
                     _controller.Move((dir * 0.45f + Vector3.up * 0.08f));
                 }
             }
@@ -390,8 +399,8 @@ namespace SkyParkour
             }
 
             _invulnerableTimer = 0.85f;
-            gameLoop.DamagePlayer(transform.position);
-            if (!pushDirection.HasValue && gameLoop.State == RunState.Running)
+            bool lifeLost = gameLoop.DamageHealth(10, transform.position);
+            if ((lifeLost || !pushDirection.HasValue) && gameLoop.State == RunState.Running)
             {
                 TeleportTo(gameLoop.CurrentRespawnPosition);
             }
@@ -567,6 +576,7 @@ namespace SkyParkour
             _horizontalVel = Vector3.zero;
             _verticalVel = 0f;
             _standingPlatform = null;
+            _standingElevator = null;
             _activeSlide = null;
             _activeMud = null;
             _crouchSlideTimer = 0f;
@@ -597,16 +607,19 @@ namespace SkyParkour
             if (!_controller.isGrounded)
             {
                 _standingPlatform = null;
+                _standingElevator = null;
                 return;
             }
 
-            if (Physics.Raycast(transform.position + Vector3.up * 0.2f, Vector3.down, out RaycastHit hit, 0.8f))
+            if (Physics.Raycast(transform.position + Vector3.up * 0.2f, Vector3.down, out RaycastHit hit, 0.85f))
             {
                 _standingPlatform = hit.collider.GetComponentInParent<MovingPlatform>();
+                _standingElevator = hit.collider.GetComponentInParent<SecretElevator>();
             }
             else
             {
                 _standingPlatform = null;
+                _standingElevator = null;
             }
         }
 

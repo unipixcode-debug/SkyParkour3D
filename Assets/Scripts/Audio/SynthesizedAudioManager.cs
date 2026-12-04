@@ -194,7 +194,7 @@ namespace SkyParkour
 
         private bool DetectTensionThreat()
         {
-            if (gameLoop != null && gameLoop.Lives <= 1)
+            if (gameLoop != null && (gameLoop.Lives <= 1 || gameLoop.HealthPercent <= 0.201f))
             {
                 return true;
             }

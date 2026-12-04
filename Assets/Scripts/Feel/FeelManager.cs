@@ -49,6 +49,7 @@ namespace SkyParkour
             {
                 gameLoop.GemCollected += OnGemCollected;
                 gameLoop.CoinCollected += OnCoinCollected;
+                gameLoop.SilverCollected += OnSilverCollected;
                 gameLoop.DiamondCollected += OnDiamondCollected;
                 gameLoop.KeyCollected += OnKeyCollected;
                 gameLoop.FlowerCollected += OnFlowerCollected;
@@ -74,6 +75,7 @@ namespace SkyParkour
             {
                 gameLoop.GemCollected -= OnGemCollected;
                 gameLoop.CoinCollected -= OnCoinCollected;
+                gameLoop.SilverCollected -= OnSilverCollected;
                 gameLoop.DiamondCollected -= OnDiamondCollected;
                 gameLoop.KeyCollected -= OnKeyCollected;
                 gameLoop.FlowerCollected -= OnFlowerCollected;
@@ -107,6 +109,14 @@ namespace SkyParkour
             TriggerCollectorPop();
             vfxManager?.PlayPickupBurst(worldPos);
             FloatingTextPopup.Spawn(worldPos, "+1 ALTIN", Palette.GoldCoin);
+            audioManager?.PlayPickup();
+        }
+
+        private void OnSilverCollected(Vector3 worldPos)
+        {
+            TriggerCollectorPop();
+            vfxManager?.PlayPickupBurst(worldPos);
+            FloatingTextPopup.Spawn(worldPos, "+1 GÜMÜŞ", Palette.SilverCoin);
             audioManager?.PlayPickup();
         }
 
@@ -177,7 +187,16 @@ namespace SkyParkour
 
         private void OnPlayerDamaged(Vector3 worldPos)
         {
-            FloatingTextPopup.Spawn(worldPos, "-1 HEART", Palette.Hazard);
+            if (gameLoop != null && gameLoop.CurrentHealth > 0 && gameLoop.CurrentHealth < gameLoop.MaxHealth)
+            {
+                float pct = gameLoop.HealthPercent;
+                Color popColor = pct <= 0.101f ? Palette.HealthRed : (pct <= 0.201f ? Palette.HealthYellow : Palette.Hazard);
+                FloatingTextPopup.Spawn(worldPos, "-10% SAĞLIK", popColor);
+            }
+            else
+            {
+                FloatingTextPopup.Spawn(worldPos, "-1 CAN!", Palette.Hazard);
+            }
             audioManager?.PlayDamage();
             impulseSource?.GenerateImpulse(damageShakeForce);
             TriggerHitStop();
@@ -190,7 +209,10 @@ namespace SkyParkour
                 Vector3 pos = playerController != null ? playerController.transform.position : Vector3.zero;
                 vfxManager?.PlayMilestoneConfetti(pos + Vector3.up * 1.5f);
                 audioManager?.PlayMilestone();
-                shellUI?.TriggerMilestoneMoment("COURSE COMPLETE!");
+                string winMsg = (gameLoop != null && gameLoop.LastWinAddedBonusLife)
+                    ? "BÖLÜM GEÇİLDİ! +1 CAN EKLENDİ!"
+                    : "BÖLÜM TAMAMLANDI!";
+                shellUI?.TriggerMilestoneMoment(winMsg);
             }
             else if (state == RunState.Lost)
             {

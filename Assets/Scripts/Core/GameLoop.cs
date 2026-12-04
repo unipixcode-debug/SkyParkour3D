@@ -23,6 +23,7 @@ namespace SkyParkour
         [SerializeField] private int totalGems = 6;
         [SerializeField] private float runDurationSeconds = 90f;
         [SerializeField] private int maxLives = 3;
+        [SerializeField] private int maxHealth = 100;
 
         [Header("Spawn")]
         [SerializeField] private Vector3 initialSpawnPosition = new Vector3(0f, 5.3f, -1.0f);
@@ -30,10 +31,15 @@ namespace SkyParkour
         public RunState State { get; private set; } = RunState.Ready;
         public int TotalGems => totalGems;
         public float RunDurationSeconds => runDurationSeconds;
-        public int MaxLives => maxLives;
+        public int MaxLives => maxLives + PlayerProgressBank.BonusLives;
+        public int MaxHealth => Mathf.Max(1, maxHealth);
+        public int CurrentHealth { get; private set; }
+        public float HealthPercent => MaxHealth > 0 ? Mathf.Clamp01((float)CurrentHealth / MaxHealth) : 0f;
         public int GemsCollected { get; private set; }
         public int CoinsCollected { get; private set; }
+        public int SilversCollected { get; private set; }
         public int DiamondsCollected { get; private set; }
+        public bool LastWinAddedBonusLife { get; private set; }
         public bool HasKey { get; private set; }
         public bool HasFlower { get; private set; }
         public bool GirlRescued { get; private set; }
@@ -51,13 +57,16 @@ namespace SkyParkour
         public event Action<RunState> StateChanged;
         public event Action<int, int> ProgressChanged;
         public event Action<int, int> LivesChanged;
+        public event Action<int, int> HealthChanged;
         public event Action<int> CoinsChanged;
+        public event Action<int> SilversChanged;
         public event Action<int> DiamondsChanged;
         public event Action<bool> KeyStatusChanged;
         public event Action<bool> FlowerStatusChanged;
         public event Action<bool, string> SecretWeaponStatusChanged;
         public event Action<Vector3> GemCollected;
         public event Action<Vector3> CoinCollected;
+        public event Action<Vector3> SilverCollected;
         public event Action<Vector3> DiamondCollected;
         public event Action<Vector3> KeyCollected;
         public event Action<Vector3> FlowerCollected;
@@ -72,7 +81,9 @@ namespace SkyParkour
             Time.timeScale = 1f;
             GemsCollected = 0;
             CoinsCollected = 0;
+            SilversCollected = 0;
             DiamondsCollected = 0;
+            LastWinAddedBonusLife = false;
             HasKey = false;
             HasFlower = false;
             GirlRescued = false;
@@ -80,7 +91,8 @@ namespace SkyParkour
             SecretWeaponName = "ÇELİK KILIÇ";
             MonstersDefeated = 0;
             TimeRemaining = runDurationSeconds;
-            Lives = maxLives;
+            Lives = MaxLives;
+            CurrentHealth = MaxHealth;
             CurrentRespawnPosition = initialSpawnPosition;
             State = RunState.Ready;
         }
@@ -119,7 +131,9 @@ namespace SkyParkour
             Time.timeScale = 1f;
             GemsCollected = 0;
             CoinsCollected = 0;
+            SilversCollected = 0;
             DiamondsCollected = 0;
+            LastWinAddedBonusLife = false;
             HasKey = false;
             HasFlower = false;
             GirlRescued = false;
@@ -127,12 +141,15 @@ namespace SkyParkour
             SecretWeaponName = "ÇELİK KILIÇ";
             MonstersDefeated = 0;
             TimeRemaining = runDurationSeconds;
-            Lives = maxLives;
+            Lives = MaxLives;
+            CurrentHealth = MaxHealth;
             CurrentRespawnPosition = initialSpawnPosition;
             SetState(RunState.Running);
             ProgressChanged?.Invoke(GemsCollected, totalGems);
-            LivesChanged?.Invoke(Lives, maxLives);
-            CoinsChanged?.Invoke(CoinsCollected);
+            LivesChanged?.Invoke(Lives, MaxLives);
+            HealthChanged?.Invoke(CurrentHealth, MaxHealth);
+            CoinsChanged?.Invoke(PlayerProgressBank.TotalCoins);
+            SilversChanged?.Invoke(PlayerProgressBank.TotalSilvers);
             DiamondsChanged?.Invoke(PlayerProgressBank.TotalDiamonds);
             KeyStatusChanged?.Invoke(HasKey);
             FlowerStatusChanged?.Invoke(HasFlower);
@@ -173,6 +190,7 @@ namespace SkyParkour
             }
 
             GemsCollected = Mathf.Min(totalGems, GemsCollected + 1);
+            PlayerProgressBank.AddGems(1);
             ProgressChanged?.Invoke(GemsCollected, totalGems);
             GemCollected?.Invoke(worldPosition);
         }
@@ -186,8 +204,21 @@ namespace SkyParkour
 
             CoinsCollected++;
             PlayerProgressBank.AddCoins(1);
-            CoinsChanged?.Invoke(CoinsCollected);
+            CoinsChanged?.Invoke(PlayerProgressBank.TotalCoins);
             CoinCollected?.Invoke(worldPosition);
+        }
+
+        public void AddSilver(Vector3 worldPosition)
+        {
+            if (State != RunState.Running)
+            {
+                return;
+            }
+
+            SilversCollected++;
+            PlayerProgressBank.AddSilvers(1);
+            SilversChanged?.Invoke(PlayerProgressBank.TotalSilvers);
+            SilverCollected?.Invoke(worldPosition);
         }
 
         public void AddDiamond(Vector3 worldPosition)
@@ -208,6 +239,14 @@ namespace SkyParkour
         public void NotifyBankDiamondsChanged()
         {
             DiamondsChanged?.Invoke(PlayerProgressBank.TotalDiamonds);
+        }
+
+        public void NotifyBankCurrenciesChanged()
+        {
+            DiamondsChanged?.Invoke(PlayerProgressBank.TotalDiamonds);
+            CoinsChanged?.Invoke(PlayerProgressBank.TotalCoins);
+            SilversChanged?.Invoke(PlayerProgressBank.TotalSilvers);
+            ProgressChanged?.Invoke(GemsCollected, totalGems);
         }
 
         public bool TrySpendBankDiamonds(int cost)
@@ -321,6 +360,35 @@ namespace SkyParkour
             CheckpointReached?.Invoke(respawnPosition);
         }
 
+        public bool DamageHealth(int amount, Vector3 worldPosition)
+        {
+            if (State != RunState.Running || amount <= 0)
+            {
+                return false;
+            }
+
+            CurrentHealth = Mathf.Max(0, CurrentHealth - amount);
+            HealthChanged?.Invoke(CurrentHealth, MaxHealth);
+            PlayerDamaged?.Invoke(worldPosition);
+            if (CurrentHealth > 0)
+            {
+                return false;
+            }
+
+            Lives = Mathf.Max(0, Lives - 1);
+            LivesChanged?.Invoke(Lives, MaxLives);
+            if (Lives <= 0)
+            {
+                Lose();
+            }
+            else
+            {
+                CurrentHealth = MaxHealth;
+                HealthChanged?.Invoke(CurrentHealth, MaxHealth);
+            }
+            return true;
+        }
+
         public void DamagePlayer(Vector3 worldPosition)
         {
             if (State != RunState.Running)
@@ -329,11 +397,19 @@ namespace SkyParkour
             }
 
             Lives = Mathf.Max(0, Lives - 1);
-            LivesChanged?.Invoke(Lives, maxLives);
-            PlayerDamaged?.Invoke(worldPosition);
+            LivesChanged?.Invoke(Lives, MaxLives);
             if (Lives <= 0)
             {
+                CurrentHealth = 0;
+                HealthChanged?.Invoke(0, MaxHealth);
+                PlayerDamaged?.Invoke(worldPosition);
                 Lose();
+            }
+            else
+            {
+                CurrentHealth = MaxHealth;
+                HealthChanged?.Invoke(CurrentHealth, MaxHealth);
+                PlayerDamaged?.Invoke(worldPosition);
             }
         }
 
@@ -354,6 +430,13 @@ namespace SkyParkour
                 BestGems = GemsCollected;
             }
 
+            LastWinAddedBonusLife = PlayerProgressBank.AddLevelClearBonusLife();
+            if (LastWinAddedBonusLife)
+            {
+                Lives = Mathf.Min(MaxLives, Lives + 1);
+                LivesChanged?.Invoke(Lives, MaxLives);
+            }
+
             int nextIndex = SceneManager.GetActiveScene().buildIndex + 1;
             if (nextIndex < SceneManager.sceneCountInBuildSettings)
             {
@@ -361,6 +444,16 @@ namespace SkyParkour
             }
 
             SetState(RunState.Won);
+        }
+
+        public void QuitGame()
+        {
+            Time.timeScale = 1f;
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
         }
 
         public void Lose()
