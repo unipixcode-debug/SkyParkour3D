@@ -32,6 +32,10 @@ namespace SkyParkour
         public float RunDurationSeconds => runDurationSeconds;
         public int MaxLives => maxLives;
         public int GemsCollected { get; private set; }
+        public int CoinsCollected { get; private set; }
+        public int DiamondsCollected { get; private set; }
+        public bool HasKey { get; private set; }
+        public int MonstersDefeated { get; private set; }
         public float TimeRemaining { get; private set; }
         public float ElapsedTime => Mathf.Max(0f, runDurationSeconds - TimeRemaining);
         public int Lives { get; private set; }
@@ -42,7 +46,14 @@ namespace SkyParkour
         public event Action<RunState> StateChanged;
         public event Action<int, int> ProgressChanged;
         public event Action<int, int> LivesChanged;
+        public event Action<int> CoinsChanged;
+        public event Action<int> DiamondsChanged;
+        public event Action<bool> KeyStatusChanged;
         public event Action<Vector3> GemCollected;
+        public event Action<Vector3> CoinCollected;
+        public event Action<Vector3> DiamondCollected;
+        public event Action<Vector3> KeyCollected;
+        public event Action<Vector3> MonsterDefeated;
         public event Action<Vector3> CheckpointReached;
         public event Action<Vector3> PlayerDamaged;
 
@@ -50,6 +61,10 @@ namespace SkyParkour
         {
             Time.timeScale = 1f;
             GemsCollected = 0;
+            CoinsCollected = 0;
+            DiamondsCollected = 0;
+            HasKey = false;
+            MonstersDefeated = 0;
             TimeRemaining = runDurationSeconds;
             Lives = maxLives;
             CurrentRespawnPosition = initialSpawnPosition;
@@ -89,12 +104,19 @@ namespace SkyParkour
 
             Time.timeScale = 1f;
             GemsCollected = 0;
+            CoinsCollected = 0;
+            DiamondsCollected = 0;
+            HasKey = false;
+            MonstersDefeated = 0;
             TimeRemaining = runDurationSeconds;
             Lives = maxLives;
             CurrentRespawnPosition = initialSpawnPosition;
             SetState(RunState.Running);
             ProgressChanged?.Invoke(GemsCollected, totalGems);
             LivesChanged?.Invoke(Lives, maxLives);
+            CoinsChanged?.Invoke(CoinsCollected);
+            DiamondsChanged?.Invoke(DiamondsCollected);
+            KeyStatusChanged?.Invoke(HasKey);
         }
 
         public void TogglePause()
@@ -133,6 +155,61 @@ namespace SkyParkour
             GemsCollected = Mathf.Min(totalGems, GemsCollected + 1);
             ProgressChanged?.Invoke(GemsCollected, totalGems);
             GemCollected?.Invoke(worldPosition);
+        }
+
+        public void AddCoin(Vector3 worldPosition)
+        {
+            if (State != RunState.Running)
+            {
+                return;
+            }
+
+            CoinsCollected++;
+            CoinsChanged?.Invoke(CoinsCollected);
+            CoinCollected?.Invoke(worldPosition);
+        }
+
+        public void AddDiamond(Vector3 worldPosition)
+        {
+            if (State != RunState.Running)
+            {
+                return;
+            }
+
+            DiamondsCollected++;
+            GemsCollected = Mathf.Min(totalGems, GemsCollected + 1);
+            DiamondsChanged?.Invoke(DiamondsCollected);
+            ProgressChanged?.Invoke(GemsCollected, totalGems);
+            DiamondCollected?.Invoke(worldPosition);
+        }
+
+        public void CollectKey(Vector3 worldPosition)
+        {
+            if (State != RunState.Running || HasKey)
+            {
+                return;
+            }
+
+            HasKey = true;
+            KeyStatusChanged?.Invoke(true);
+            KeyCollected?.Invoke(worldPosition);
+        }
+
+        public void RegisterMonsterDefeated(Vector3 worldPosition)
+        {
+            if (State != RunState.Running)
+            {
+                return;
+            }
+
+            MonstersDefeated++;
+            MonsterDefeated?.Invoke(worldPosition);
+        }
+
+        public void LoadLevelByIndex(int buildIndex)
+        {
+            Time.timeScale = 1f;
+            SceneManager.LoadScene(buildIndex);
         }
 
         public void ReachCheckpoint(Vector3 respawnPosition)

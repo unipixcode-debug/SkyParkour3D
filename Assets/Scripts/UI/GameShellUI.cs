@@ -32,7 +32,14 @@ namespace SkyParkour
         [SerializeField] private Image gemFillBar;
         [SerializeField] private TextMeshProUGUI timerText;
         [SerializeField] private TextMeshProUGUI livesText;
+        [SerializeField] private TextMeshProUGUI coinsText;
+        [SerializeField] private TextMeshProUGUI keyStatusText;
         [SerializeField] private Button pauseButton;
+
+        [Header("Level Navigation")]
+        [SerializeField] private Button titleLevel2Button;
+        [SerializeField] private Button nextLevelButton;
+        [SerializeField] private int targetOtherLevelIndex = 1;
 
         [Header("Pause / Settings Elements")]
         [SerializeField] private Button resumeButton;
@@ -139,6 +146,8 @@ namespace SkyParkour
                 gameLoop.StateChanged += OnStateChanged;
                 gameLoop.ProgressChanged += OnProgressChanged;
                 gameLoop.LivesChanged += OnLivesChanged;
+                gameLoop.CoinsChanged += OnCoinsChanged;
+                gameLoop.KeyStatusChanged += OnKeyStatusChanged;
             }
 
             playButton?.onClick.AddListener(OnPlayClicked);
@@ -148,6 +157,8 @@ namespace SkyParkour
             pauseTitleButton?.onClick.AddListener(OnTitleClicked);
             restartButton?.onClick.AddListener(OnRestartClicked);
             titleButton?.onClick.AddListener(OnTitleClicked);
+            titleLevel2Button?.onClick.AddListener(OnSwitchLevelClicked);
+            nextLevelButton?.onClick.AddListener(OnSwitchLevelClicked);
 
             if (musicSlider != null && audioManager != null)
             {
@@ -168,6 +179,8 @@ namespace SkyParkour
                 gameLoop.StateChanged -= OnStateChanged;
                 gameLoop.ProgressChanged -= OnProgressChanged;
                 gameLoop.LivesChanged -= OnLivesChanged;
+                gameLoop.CoinsChanged -= OnCoinsChanged;
+                gameLoop.KeyStatusChanged -= OnKeyStatusChanged;
             }
         }
 
@@ -193,6 +206,8 @@ namespace SkyParkour
                 ApplyStatePanels(gameLoop.State, fade: false);
                 UpdateProgressImmediate(gameLoop.GemsCollected, gameLoop.TotalGems);
                 OnLivesChanged(gameLoop.Lives, gameLoop.MaxLives);
+                OnCoinsChanged(gameLoop.CoinsCollected);
+                OnKeyStatusChanged(gameLoop.HasKey);
             }
         }
 
@@ -311,6 +326,12 @@ namespace SkyParkour
             gameLoop?.ReturnToTitle();
         }
 
+        private void OnSwitchLevelClicked()
+        {
+            audioManager?.PlayUiClick();
+            gameLoop?.LoadLevelByIndex(targetOtherLevelIndex);
+        }
+
         private void OnStateChanged(RunState state)
         {
             ApplyStatePanels(state, fade: true);
@@ -402,6 +423,23 @@ namespace SkyParkour
             if (livesText != null)
             {
                 livesText.text = $"HEARTS {lives} / {maxLives}";
+            }
+        }
+
+        private void OnCoinsChanged(int coins)
+        {
+            if (coinsText != null)
+            {
+                coinsText.text = $"ALTIN {coins}";
+            }
+        }
+
+        private void OnKeyStatusChanged(bool hasKey)
+        {
+            if (keyStatusText != null)
+            {
+                keyStatusText.text = hasKey ? "ANAHTAR: VAR" : "ANAHTAR: YOK";
+                keyStatusText.color = hasKey ? Palette.KeyGold : Palette.UiText;
             }
         }
 

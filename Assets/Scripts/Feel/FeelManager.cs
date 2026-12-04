@@ -48,6 +48,10 @@ namespace SkyParkour
             if (gameLoop != null)
             {
                 gameLoop.GemCollected += OnGemCollected;
+                gameLoop.CoinCollected += OnCoinCollected;
+                gameLoop.DiamondCollected += OnDiamondCollected;
+                gameLoop.KeyCollected += OnKeyCollected;
+                gameLoop.MonsterDefeated += OnMonsterDefeated;
                 gameLoop.CheckpointReached += OnCheckpointReached;
                 gameLoop.PlayerDamaged += OnPlayerDamaged;
                 gameLoop.StateChanged += OnStateChanged;
@@ -57,6 +61,7 @@ namespace SkyParkour
                 playerController.Jumped += OnPlayerJumped;
                 playerController.Landed += OnPlayerLanded;
                 playerController.SlideTick += OnSlideTick;
+                playerController.StaffSwung += OnStaffSwung;
             }
         }
 
@@ -65,6 +70,10 @@ namespace SkyParkour
             if (gameLoop != null)
             {
                 gameLoop.GemCollected -= OnGemCollected;
+                gameLoop.CoinCollected -= OnCoinCollected;
+                gameLoop.DiamondCollected -= OnDiamondCollected;
+                gameLoop.KeyCollected -= OnKeyCollected;
+                gameLoop.MonsterDefeated -= OnMonsterDefeated;
                 gameLoop.CheckpointReached -= OnCheckpointReached;
                 gameLoop.PlayerDamaged -= OnPlayerDamaged;
                 gameLoop.StateChanged -= OnStateChanged;
@@ -74,6 +83,7 @@ namespace SkyParkour
                 playerController.Jumped -= OnPlayerJumped;
                 playerController.Landed -= OnPlayerLanded;
                 playerController.SlideTick -= OnSlideTick;
+                playerController.StaffSwung -= OnStaffSwung;
             }
         }
 
@@ -84,6 +94,45 @@ namespace SkyParkour
             FloatingTextPopup.Spawn(worldPos, "+1 GEM", Palette.Accent);
             audioManager?.PlayPickup();
             impulseSource?.GenerateImpulse(0.12f);
+        }
+
+        private void OnCoinCollected(Vector3 worldPos)
+        {
+            TriggerCollectorPop();
+            vfxManager?.PlayPickupBurst(worldPos);
+            FloatingTextPopup.Spawn(worldPos, "+1 ALTIN", Palette.GoldCoin);
+            audioManager?.PlayPickup();
+        }
+
+        private void OnDiamondCollected(Vector3 worldPos)
+        {
+            TriggerCollectorPop();
+            vfxManager?.PlayPickupBurst(worldPos);
+            FloatingTextPopup.Spawn(worldPos, "+1 ELMAS", Palette.DiamondCyan);
+            audioManager?.PlayMilestone();
+            impulseSource?.GenerateImpulse(0.16f);
+        }
+
+        private void OnKeyCollected(Vector3 worldPos)
+        {
+            TriggerCollectorPop();
+            vfxManager?.PlayMilestoneConfetti(worldPos);
+            FloatingTextPopup.Spawn(worldPos, "ANAHTAR ALINDI!", Palette.KeyGold);
+            audioManager?.PlayMilestone();
+            shellUI?.TriggerMilestoneMoment("ANAHTAR ALINDI!");
+        }
+
+        private void OnMonsterDefeated(Vector3 worldPos)
+        {
+            vfxManager?.PlayPickupBurst(worldPos);
+            FloatingTextPopup.Spawn(worldPos, "CANAVAR YENİLDİ!", Palette.Accent);
+            audioManager?.PlayMilestone();
+            impulseSource?.GenerateImpulse(0.28f);
+        }
+
+        private void OnStaffSwung()
+        {
+            audioManager?.PlayJump();
         }
 
         private void OnCheckpointReached(Vector3 worldPos)

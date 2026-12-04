@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 
 namespace SkyParkour
@@ -36,20 +37,33 @@ namespace SkyParkour
         private float _invulnerableTimer;
         private MovingPlatform _standingPlatform;
         private WoodenSlide _activeSlide;
+        private MudPit _activeMud;
         private float _slideTickTimer;
+        private float _crouchSlideTimer;
+        private float _attackCooldownTimer;
+        private float _mudEscapeTimer;
+        private float _mudHintCooldown;
+        private Vector3 _crouchSlideDir;
 
         private Vector2? _overrideMove;
         private bool _overrideJump;
         private Vector2 _touchMove;
         private bool _touchJumpQueued;
+        private bool _touchCrouchHeld;
+        private bool _touchAttackQueued;
+        private bool _wasCrouchHeld;
 
         public Vector3 CurrentVelocity => new Vector3(_horizontalVel.x, _verticalVel, _horizontalVel.z);
         public bool IsGrounded => _controller != null && _controller.isGrounded;
         public bool IsSliding => _activeSlide != null && _verticalVel <= 2f;
+        public bool IsCrouching { get; private set; }
+        public bool IsCrouchSliding => _crouchSlideTimer > 0f;
+        public bool IsInMud => _activeMud != null && _mudEscapeTimer <= 0f;
 
         public event System.Action Jumped;
         public event System.Action Landed;
         public event System.Action<Vector3> SlideTick;
+        public event System.Action StaffSwung;
 
         private void Awake()
         {
@@ -95,8 +109,28 @@ namespace SkyParkour
             {
                 _invulnerableTimer -= Time.deltaTime;
             }
+            if (_attackCooldownTimer > 0f)
+            {
+                _attackCooldownTimer -= Time.deltaTime;
+            }
+            if (_mudEscapeTimer > 0f)
+            {
+                _mudEscapeTimer -= Time.deltaTime;
+            }
+            if (_mudHintCooldown > 0f)
+            {
+                _mudHintCooldown -= Time.deltaTime;
+            }
+            if (_crouchSlideTimer > 0f)
+            {
+                _crouchSlideTimer -= Time.deltaTime;
+            }
 
-            ReadInput(out Vector2 inputDir, out bool jumpPressed);
+            ReadInput(out Vector2 inputDir, out bool jumpPressed, out bool crouchHeld, out bool attackPressed);
+            if (attackPressed)
+            {
+                ExecuteStaffAttack();
+            }
 
             bool grounded = _controller.isGrounded;
             if (grounded && !_wasGrounded && _verticalVel < -3f)
@@ -120,7 +154,32 @@ namespace SkyParkour
                 _standingPlatform = null;
             }
 
-            if (jumpPressed)
+            // Crouch & slide-under transition (with overhead clearance guard before standing up)
+            float flatMag = new Vector3(_horizontalVel.x, 0f, _horizontalVel.z).magnitude;
+            if (crouchHeld && !_wasCrouchHeld && grounded && !IsSliding && !IsInMud && flatMag >= 2.2f)
+            {
+                _crouchSlideTimer = 0.62f;
+                Vector3 f = new Vector3(_horizontalVel.x, 0f, _horizontalVel.z);
+                _crouchSlideDir = f.sqrMagnitude > 0.01f ? f.normalized : transform.forward;
+            }
+            _wasCrouchHeld = crouchHeld;
+
+            bool wantsCrouch = crouchHeld || _crouchSlideTimer > 0f;
+            if (!wantsCrouch && IsCrouching && HasLowCeilingOverhead())
+            {
+                wantsCrouch = true;
+            }
+            IsCrouching = wantsCrouch;
+            _controller.height = IsCrouching ? 0.90f : 1.80f;
+            _controller.center = new Vector3(0f, IsCrouching ? 0.45f : 0.90f, 0f);
+
+            if (IsInMud && _mudHintCooldown <= 0f)
+            {
+                _mudHintCooldown = 2.4f;
+                FloatingTextPopup.Spawn(transform.position + Vector3.up * 2.0f, "ÇAMURA BATTIN! SOPAYLA (VUR) KURTUL!", Palette.Accent);
+            }
+
+            if (jumpPressed && !IsInMud)
             {
                 _jumpBufferTimer = jumpBufferTime;
             }
@@ -129,12 +188,13 @@ namespace SkyParkour
                 _jumpBufferTimer -= Time.deltaTime;
             }
 
-            if (_jumpBufferTimer > 0f && _coyoteTimer > 0f)
+            if (_jumpBufferTimer > 0f && _coyoteTimer > 0f && !IsInMud)
             {
                 _verticalVel = jumpSpeed;
                 _jumpBufferTimer = 0f;
                 _coyoteTimer = 0f;
                 _standingPlatform = null;
+                _crouchSlideTimer = 0f;
                 motionRig?.TriggerJump();
                 Jumped?.Invoke();
             }
@@ -214,10 +274,30 @@ namespace SkyParkour
             }
 
             motionRig?.SetSliding(false);
+            motionRig?.SetCrouching(IsCrouching, IsCrouchSliding);
+            motionRig?.SetInMud(IsInMud);
+
+            float speedMultiplier = 1f;
+            if (IsInMud) speedMultiplier = 0.22f;
+            else if (IsCrouching && !IsCrouchSliding) speedMultiplier = 0.58f;
 
             float accelRate = grounded ? acceleration : acceleration * airControl;
-            Vector3 targetHoriz = moveDir * moveSpeed;
+            Vector3 targetHoriz = IsCrouchSliding ? _crouchSlideDir * 8.2f : moveDir * (moveSpeed * speedMultiplier);
+            if (_mudEscapeTimer > 0f && targetHoriz.sqrMagnitude < 0.1f)
+            {
+                targetHoriz = new Vector3(_horizontalVel.x, 0f, _horizontalVel.z);
+            }
             _horizontalVel = Vector3.MoveTowards(_horizontalVel, targetHoriz, accelRate * Time.deltaTime);
+
+            if (IsCrouchSliding)
+            {
+                _slideTickTimer += Time.deltaTime;
+                if (_slideTickTimer >= 0.14f)
+                {
+                    _slideTickTimer = 0f;
+                    SlideTick?.Invoke(transform.position);
+                }
+            }
 
             if (moveDir.sqrMagnitude > 0.01f)
             {
@@ -325,6 +405,65 @@ namespace SkyParkour
 
         public void TriggerTouchJump() => _touchJumpQueued = true;
 
+        public void SetTouchCrouch(bool held) => _touchCrouchHeld = held;
+
+        public void TriggerTouchAttack() => _touchAttackQueued = true;
+
+        public void SetActiveMud(MudPit mud)
+        {
+            if (mud != null) _activeMud = mud;
+        }
+
+        public void ClearActiveMud(MudPit mud)
+        {
+            if (_activeMud == mud) _activeMud = null;
+        }
+
+        private bool HasLowCeilingOverhead()
+        {
+            Collider[] hits = Physics.OverlapSphere(transform.position + Vector3.up * 1.52f, 0.28f);
+            for (int i = 0; i < hits.Length; i++)
+            {
+                if (hits[i] != null && !hits[i].isTrigger && !hits[i].transform.IsChildOf(transform))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private void ExecuteStaffAttack()
+        {
+            if (_attackCooldownTimer > 0f)
+            {
+                return;
+            }
+            _attackCooldownTimer = 0.40f;
+            motionRig?.TriggerStaffSwing();
+            StaffSwung?.Invoke();
+
+            if (_activeMud != null)
+            {
+                _mudEscapeTimer = 0.72f;
+                _activeMud = null;
+                _horizontalVel = transform.forward * 7.5f;
+                _verticalVel = 7.4f;
+                FloatingTextPopup.Spawn(transform.position + Vector3.up * 1.8f, "SOPAYLA KURTULDU!", Palette.SpaceNebulaCyan);
+            }
+
+            Vector3 hitCenter = transform.position + Vector3.up * 0.95f + transform.forward * 1.35f;
+            Collider[] hits = Physics.OverlapSphere(hitCenter, 1.85f);
+            for (int i = 0; i < hits.Length; i++)
+            {
+                if (hits[i] == null) continue;
+                var monster = hits[i].GetComponentInParent<SpaceMonster>();
+                if (monster != null && monster.IsAlive)
+                {
+                    monster.TakeStaffHit(transform.forward, 1);
+                }
+            }
+        }
+
         public void TeleportTo(Vector3 targetPos)
         {
             _controller.enabled = false;
@@ -333,6 +472,11 @@ namespace SkyParkour
             _verticalVel = 0f;
             _standingPlatform = null;
             _activeSlide = null;
+            _activeMud = null;
+            _crouchSlideTimer = 0f;
+            IsCrouching = false;
+            _controller.height = 1.80f;
+            _controller.center = new Vector3(0f, 0.90f, 0f);
             _controller.enabled = true;
         }
 
@@ -370,18 +514,25 @@ namespace SkyParkour
             }
         }
 
-        private void ReadInput(out Vector2 move, out bool jumpPressed)
+        private void ReadInput(out Vector2 move, out bool jumpPressed, out bool crouchHeld, out bool attackPressed)
         {
             if (_overrideMove.HasValue || _overrideJump)
             {
                 move = _overrideMove ?? Vector2.zero;
                 jumpPressed = _overrideJump;
                 _overrideJump = false;
+                crouchHeld = _touchCrouchHeld;
+                attackPressed = _touchAttackQueued;
+                _touchAttackQueued = false;
                 return;
             }
 
             move = Vector2.zero;
             jumpPressed = false;
+            crouchHeld = _touchCrouchHeld;
+            attackPressed = _touchAttackQueued;
+            _touchAttackQueued = false;
+
             var kb = Keyboard.current;
             if (kb != null)
             {
@@ -390,6 +541,15 @@ namespace SkyParkour
                 if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) move.x += 1f;
                 if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) move.x -= 1f;
                 jumpPressed = kb.spaceKey.wasPressedThisFrame;
+                if (kb.cKey.isPressed || kb.leftCtrlKey.isPressed) crouchHeld = true;
+                if (kb.fKey.wasPressedThisFrame || kb.eKey.wasPressedThisFrame) attackPressed = true;
+            }
+
+            var mouse = Mouse.current;
+            if (mouse != null && mouse.leftButton.wasPressedThisFrame)
+            {
+                bool overUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
+                if (!overUi) attackPressed = true;
             }
 
             move += _touchMove;

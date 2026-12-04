@@ -49,6 +49,16 @@ namespace SkyParkour
         public static readonly Color SpaceAmbientEquator = FromHex("#241C47");
         public static readonly Color SpaceAmbientGround = FromHex("#121A30");
 
+        // Level 2 gameplay & PBR colors
+        public static readonly Color MudBrown = FromHex("#4A3321");
+        public static readonly Color MudWet = FromHex("#2B1D12");
+        public static readonly Color GoldCoin = FromHex("#FFCC33");
+        public static readonly Color DiamondCyan = FromHex("#52F2FF");
+        public static readonly Color MonsterArmor = FromHex("#2A2538");
+        public static readonly Color MonsterEyeGlow = FromHex("#FF2942");
+        public static readonly Color GateMetal = FromHex("#3B465E");
+        public static readonly Color KeyGold = FromHex("#FFE066");
+
         private static Color FromHex(string hex)
         {
             if (ColorUtility.TryParseHtmlString(hex, out Color color))

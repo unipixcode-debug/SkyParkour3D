@@ -3,7 +3,7 @@ using UnityEngine;
 namespace SkyParkour
 {
     /// <summary>
-    /// Reads floating virtual joystick deflection (or fallback touch buttons) and jump presses for ParkourPlayerController.
+    /// Reads floating virtual joystick deflection (or fallback touch buttons), jump, crouch, and staff attack presses.
     /// </summary>
     public class MobileTouchControls : MonoBehaviour
     {
@@ -14,6 +14,8 @@ namespace SkyParkour
         [SerializeField] private TouchHoldButton leftButton;
         [SerializeField] private TouchHoldButton rightButton;
         [SerializeField] private TouchHoldButton jumpButton;
+        [SerializeField] private TouchHoldButton crouchButton;
+        [SerializeField] private TouchHoldButton attackButton;
 
         private void Awake()
         {
@@ -29,6 +31,10 @@ namespace SkyParkour
             {
                 jumpButton.Pressed += OnJumpPressed;
             }
+            if (attackButton != null)
+            {
+                attackButton.Pressed += OnAttackPressed;
+            }
         }
 
         private void OnDisable()
@@ -37,7 +43,12 @@ namespace SkyParkour
             {
                 jumpButton.Pressed -= OnJumpPressed;
             }
+            if (attackButton != null)
+            {
+                attackButton.Pressed -= OnAttackPressed;
+            }
             playerController?.SetTouchMove(Vector2.zero);
+            playerController?.SetTouchCrouch(false);
         }
 
         private void Update()
@@ -63,11 +74,20 @@ namespace SkyParkour
             }
 
             playerController.SetTouchMove(move);
+            if (crouchButton != null)
+            {
+                playerController.SetTouchCrouch(crouchButton.IsPressed);
+            }
         }
 
         private void OnJumpPressed()
         {
             playerController?.TriggerTouchJump();
+        }
+
+        private void OnAttackPressed()
+        {
+            playerController?.TriggerTouchAttack();
         }
     }
 }
