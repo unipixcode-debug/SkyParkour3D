@@ -3,6 +3,9 @@
   <head>
     <meta charset="utf-8">
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
     <title>Unity Web Player | SkyParkour3D</title>
     <link rel="shortcut icon" href="TemplateData/favicon.ico">
     <link rel="stylesheet" href="TemplateData/style.css">
@@ -57,12 +60,13 @@
       }
 
       var buildUrl = "Build";
-      var loaderUrl = buildUrl + "/docs.loader.js";
+      var buildVer = "20261204-2";
+      var loaderUrl = buildUrl + "/docs.loader.js?v=" + buildVer;
       var config = {
         arguments: [],
-        dataUrl: buildUrl + "/docs.data.unityweb",
-        frameworkUrl: buildUrl + "/docs.framework.js.unityweb",
-        codeUrl: buildUrl + "/docs.wasm.unityweb",
+        dataUrl: buildUrl + "/docs.data.unityweb?v=" + buildVer,
+        frameworkUrl: buildUrl + "/docs.framework.js.unityweb?v=" + buildVer,
+        codeUrl: buildUrl + "/docs.wasm.unityweb?v=" + buildVer,
         streamingAssetsUrl: "StreamingAssets",
 
         // If you have a custom web site structure, or want to place multiple Unity build instances on the same page,
@@ -72,7 +76,8 @@
 
         companyName: "DefaultCompany",
         productName: "SkyParkour3D",
-        productVersion: "0.1.0",
+        productVersion: "0.2.0",
+        cacheControl: function (url) { return "must-revalidate"; },
         showBanner: unityShowBanner,
         // errorHandler: function(err, url, line) {
         //    alert("error " + err + " occurred at line " + line);
