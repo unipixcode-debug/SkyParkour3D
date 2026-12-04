@@ -38,6 +38,7 @@ namespace SkyParkour
         private MovingPlatform _standingPlatform;
         private WoodenSlide _activeSlide;
         private MudPit _activeMud;
+        private CarryableRock _carriedRock;
         private float _slideTickTimer;
         private float _crouchSlideTimer;
         private float _attackCooldownTimer;
@@ -47,10 +48,12 @@ namespace SkyParkour
 
         private Vector2? _overrideMove;
         private bool _overrideJump;
+        private bool? _overrideCrouch;
         private Vector2 _touchMove;
         private bool _touchJumpQueued;
         private bool _touchCrouchHeld;
         private bool _touchAttackQueued;
+        private bool _touchCarryQueued;
         private bool _wasCrouchHeld;
 
         public Vector3 CurrentVelocity => new Vector3(_horizontalVel.x, _verticalVel, _horizontalVel.z);
@@ -58,6 +61,10 @@ namespace SkyParkour
         public bool IsSliding => _activeSlide != null && _verticalVel <= 2f;
         public bool IsCrouching { get; private set; }
         public bool IsCrouchSliding => _crouchSlideTimer > 0f;
+        public CarryableRock CarriedRock => _carriedRock;
+        public bool HasSecretWeapon { get; private set; }
+        public string EquippedWeaponName { get; private set; } = "ÇELİK KILIÇ";
+        public int CurrentAttackDamage { get; private set; } = 1;
         public bool IsInMud => _activeMud != null && _mudEscapeTimer <= 0f;
 
         public event System.Action Jumped;
@@ -126,10 +133,14 @@ namespace SkyParkour
                 _crouchSlideTimer -= Time.deltaTime;
             }
 
-            ReadInput(out Vector2 inputDir, out bool jumpPressed, out bool crouchHeld, out bool attackPressed);
+            ReadInput(out Vector2 inputDir, out bool jumpPressed, out bool crouchHeld, out bool attackPressed, out bool carryPressed);
             if (attackPressed)
             {
                 ExecuteStaffAttack();
+            }
+            if (carryPressed)
+            {
+                HandleCarryToggle();
             }
 
             bool grounded = _controller.isGrounded;
@@ -176,7 +187,7 @@ namespace SkyParkour
             if (IsInMud && _mudHintCooldown <= 0f)
             {
                 _mudHintCooldown = 2.4f;
-                FloatingTextPopup.Spawn(transform.position + Vector3.up * 2.0f, "ÇAMURA BATTIN! SOPAYLA (VUR) KURTUL!", Palette.Accent);
+                FloatingTextPopup.Spawn(transform.position + Vector3.up * 2.0f, "ÇAMURA BATTIN! KILIÇLA (VUR) KURTUL!", Palette.Accent);
             }
 
             if (jumpPressed && !IsInMud)
@@ -324,9 +335,10 @@ namespace SkyParkour
             }
         }
 
-        public void SetMoveOverride(Vector2? move, bool jumpOnce = false)
+        public void SetMoveOverride(Vector2? move, bool jumpOnce = false, bool? crouchOverride = null)
         {
             _overrideMove = move;
+            _overrideCrouch = crouchOverride;
             if (jumpOnce)
             {
                 _overrideJump = true;
@@ -409,6 +421,33 @@ namespace SkyParkour
 
         public void TriggerTouchAttack() => _touchAttackQueued = true;
 
+        public void TriggerTouchCarry() => _touchCarryQueued = true;
+
+        public void EquipSecretWeapon(string weaponName, int damage = 6)
+        {
+            HasSecretWeapon = true;
+            EquippedWeaponName = string.IsNullOrEmpty(weaponName) ? "RÜNLÜ KILIÇ" : weaponName;
+            CurrentAttackDamage = Mathf.Max(6, damage);
+
+            Transform aura = null;
+            Transform[] children = GetComponentsInChildren<Transform>(true);
+            for (int i = 0; i < children.Length; i++)
+            {
+                if (children[i].name == "SecretWeaponAura")
+                {
+                    aura = children[i];
+                }
+                else if (children[i].name == "HeroSword")
+                {
+                    children[i].localScale = new Vector3(1.18f, 1.18f, 1.24f);
+                }
+            }
+            if (aura != null)
+            {
+                aura.gameObject.SetActive(true);
+            }
+        }
+
         public void SetActiveMud(MudPit mud)
         {
             if (mud != null) _activeMud = mud;
@@ -448,19 +487,76 @@ namespace SkyParkour
                 _activeMud = null;
                 _horizontalVel = transform.forward * 7.5f;
                 _verticalVel = 7.4f;
-                FloatingTextPopup.Spawn(transform.position + Vector3.up * 1.8f, "SOPAYLA KURTULDU!", Palette.SpaceNebulaCyan);
+                FloatingTextPopup.Spawn(transform.position + Vector3.up * 1.8f, "KILIÇLA KURTULDU!", Palette.SpaceNebulaCyan);
             }
 
+            float hitRadius = HasSecretWeapon ? 2.45f : 2.10f;
             Vector3 hitCenter = transform.position + Vector3.up * 0.95f + transform.forward * 1.35f;
-            Collider[] hits = Physics.OverlapSphere(hitCenter, 1.85f);
+            Collider[] hits = Physics.OverlapSphere(hitCenter, hitRadius);
             for (int i = 0; i < hits.Length; i++)
             {
                 if (hits[i] == null) continue;
                 var monster = hits[i].GetComponentInParent<SpaceMonster>();
                 if (monster != null && monster.IsAlive)
                 {
-                    monster.TakeStaffHit(transform.forward, 1);
+                    monster.TakeStaffHit(transform.forward, CurrentAttackDamage, HasSecretWeapon);
                 }
+            }
+        }
+
+        private void HandleCarryToggle()
+        {
+            if (_carriedRock != null)
+            {
+                SecretPressureButton[] buttons = FindObjectsByType<SecretPressureButton>(FindObjectsSortMode.None);
+                SecretPressureButton nearestBtn = null;
+                float bestBtnDistSq = 2.2f * 2.2f;
+                for (int i = 0; i < buttons.Length; i++)
+                {
+                    if (buttons[i] == null) continue;
+                    Vector3 d = buttons[i].transform.position - transform.position;
+                    float flatSq = d.x * d.x + d.z * d.z;
+                    if (flatSq < bestBtnDistSq && Mathf.Abs(d.y) < 1.8f)
+                    {
+                        bestBtnDistSq = flatSq;
+                        nearestBtn = buttons[i];
+                    }
+                }
+
+                CarryableRock rock = _carriedRock;
+                _carriedRock = null;
+                motionRig?.SetCarryingRock(false);
+                if (nearestBtn != null)
+                {
+                    rock.DropOnButton(nearestBtn);
+                }
+                else
+                {
+                    rock.DropFree(transform.position + transform.forward * 1.15f + Vector3.up * 0.25f);
+                }
+                return;
+            }
+
+            CarryableRock[] rocks = FindObjectsByType<CarryableRock>(FindObjectsSortMode.None);
+            CarryableRock bestRock = null;
+            float bestDistSq = 2.6f * 2.6f;
+            for (int i = 0; i < rocks.Length; i++)
+            {
+                if (rocks[i] == null || !rocks[i].gameObject.activeInHierarchy) continue;
+                float dSq = (rocks[i].transform.position - transform.position).sqrMagnitude;
+                if (dSq < bestDistSq)
+                {
+                    bestDistSq = dSq;
+                    bestRock = rocks[i];
+                }
+            }
+
+            if (bestRock != null)
+            {
+                _carriedRock = bestRock;
+                _carriedRock.PickUp(this);
+                motionRig?.SetCarryingRock(true);
+                FloatingTextPopup.Spawn(transform.position + Vector3.up * 2.1f, "KAYA ALINDI!", Palette.RockGray);
             }
         }
 
@@ -514,16 +610,18 @@ namespace SkyParkour
             }
         }
 
-        private void ReadInput(out Vector2 move, out bool jumpPressed, out bool crouchHeld, out bool attackPressed)
+        private void ReadInput(out Vector2 move, out bool jumpPressed, out bool crouchHeld, out bool attackPressed, out bool carryPressed)
         {
-            if (_overrideMove.HasValue || _overrideJump)
+            if (_overrideMove.HasValue || _overrideJump || _overrideCrouch.HasValue)
             {
                 move = _overrideMove ?? Vector2.zero;
                 jumpPressed = _overrideJump;
                 _overrideJump = false;
-                crouchHeld = _touchCrouchHeld;
+                crouchHeld = _overrideCrouch ?? _touchCrouchHeld;
                 attackPressed = _touchAttackQueued;
                 _touchAttackQueued = false;
+                carryPressed = _touchCarryQueued;
+                _touchCarryQueued = false;
                 return;
             }
 
@@ -532,6 +630,8 @@ namespace SkyParkour
             crouchHeld = _touchCrouchHeld;
             attackPressed = _touchAttackQueued;
             _touchAttackQueued = false;
+            carryPressed = _touchCarryQueued;
+            _touchCarryQueued = false;
 
             var kb = Keyboard.current;
             if (kb != null)
@@ -540,9 +640,14 @@ namespace SkyParkour
                 if (kb.sKey.isPressed || kb.downArrowKey.isPressed) move.y -= 1f;
                 if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) move.x += 1f;
                 if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) move.x -= 1f;
+                if (kb.leftShiftKey.isPressed && move.sqrMagnitude > 0.001f)
+                {
+                    move = move.normalized * 0.50f;
+                }
                 jumpPressed = kb.spaceKey.wasPressedThisFrame;
                 if (kb.cKey.isPressed || kb.leftCtrlKey.isPressed) crouchHeld = true;
                 if (kb.fKey.wasPressedThisFrame || kb.eKey.wasPressedThisFrame) attackPressed = true;
+                if (kb.qKey.wasPressedThisFrame || kb.gKey.wasPressedThisFrame) carryPressed = true;
             }
 
             var mouse = Mouse.current;

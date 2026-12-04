@@ -2,25 +2,34 @@ using System.Collections;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 namespace SkyParkour
 {
     /// <summary>
-    /// Palette-styled uGUI shell (Title, HUD, Pause/Settings, Ended, Milestone Banner, 0.3s Fade).
+    /// Palette-styled uGUI shell (Title, HUD, Pause/Settings, Ended, Level Progression Selector,
+    /// Diamond Wardrobe Shop, Milestone Banner, 0.3s Fade).
     /// </summary>
     public class GameShellUI : MonoBehaviour
     {
+        private const int HatCost = 2;
+        private const int OutfitCost = 3;
+        private const int PantsCost = 2;
+        private const int BootsCost = 2;
+
         [Header("Dependencies")]
         [SerializeField] private GameLoop gameLoop;
         [SerializeField] private SynthesizedAudioManager audioManager;
         [SerializeField] private LiveServicesManager liveManager;
+        [SerializeField] private HeroWardrobe heroWardrobe;
 
         [Header("Panels")]
         [SerializeField] private GameObject titlePanel;
         [SerializeField] private GameObject hudPanel;
         [SerializeField] private GameObject pausePanel;
         [SerializeField] private GameObject endedPanel;
+        [SerializeField] private GameObject shopPanel;
 
         [Header("Title Elements")]
         [SerializeField] private TextMeshProUGUI titlePromptText;
@@ -34,12 +43,27 @@ namespace SkyParkour
         [SerializeField] private TextMeshProUGUI livesText;
         [SerializeField] private TextMeshProUGUI coinsText;
         [SerializeField] private TextMeshProUGUI keyStatusText;
+        [SerializeField] private TextMeshProUGUI bankDiamondsText;
+        [SerializeField] private TextMeshProUGUI flowerStatusText;
+        [SerializeField] private TextMeshProUGUI weaponStatusText;
         [SerializeField] private Button pauseButton;
+        [SerializeField] private Button shopButton;
 
-        [Header("Level Navigation")]
+        [Header("Level Navigation (Progression-Locked + Backtracking)")]
         [SerializeField] private Button titleLevel2Button;
         [SerializeField] private Button nextLevelButton;
         [SerializeField] private int targetOtherLevelIndex = 1;
+        [SerializeField] private Button[] titleLevelButtons;
+        [SerializeField] private Button[] pauseLevelButtons;
+
+        [Header("Wardrobe Shop Elements")]
+        [SerializeField] private TextMeshProUGUI shopDiamondsText;
+        [SerializeField] private TextMeshProUGUI shopFeedbackText;
+        [SerializeField] private Button shopCloseButton;
+        [SerializeField] private Button shopHatButton;
+        [SerializeField] private Button shopOutfitButton;
+        [SerializeField] private Button shopPantsButton;
+        [SerializeField] private Button shopBootsButton;
 
         [Header("Pause / Settings Elements")]
         [SerializeField] private Button resumeButton;
@@ -64,11 +88,14 @@ namespace SkyParkour
         private Coroutine _milestoneRoutine;
         private Coroutine _fadeRoutine;
         private float _displayedGemFill;
+        private bool _wasPausedBeforeShop;
 
         public GameObject TitlePanel => titlePanel;
         public GameObject HudPanel => hudPanel;
         public GameObject PausePanel => pausePanel;
         public GameObject EndedPanel => endedPanel;
+        public GameObject ShopPanel => shopPanel;
+        public Button ShopButton => shopButton;
         public Image GemFillBar => gemFillBar;
         public float CurrentGemFill => gemFillBar != null ? gemFillBar.fillAmount : 0f;
 
@@ -132,11 +159,52 @@ namespace SkyParkour
             fadeOverlayImage = fadeImg;
         }
 
+        public void WireExpansionUI(
+            HeroWardrobe wardrobe,
+            TextMeshProUGUI diamondsTxt,
+            TextMeshProUGUI flowerTxt,
+            TextMeshProUGUI weaponTxt,
+            Button[] tLevelBtns,
+            Button[] pLevelBtns,
+            Button shopBtn,
+            GameObject sPanel,
+            TextMeshProUGUI sDiamondsTxt,
+            TextMeshProUGUI sFeedbackTxt,
+            Button sCloseBtn,
+            Button sHatBtn,
+            Button sOutfitBtn,
+            Button sPantsBtn,
+            Button sBootsBtn,
+            TextMeshProUGUI coinsTxt = null,
+            TextMeshProUGUI keyTxt = null,
+            Button nextLvlBtn = null)
+        {
+            heroWardrobe = wardrobe;
+            bankDiamondsText = diamondsTxt;
+            flowerStatusText = flowerTxt;
+            weaponStatusText = weaponTxt;
+            titleLevelButtons = tLevelBtns;
+            pauseLevelButtons = pLevelBtns;
+            shopButton = shopBtn;
+            shopPanel = sPanel;
+            shopDiamondsText = sDiamondsTxt;
+            shopFeedbackText = sFeedbackTxt;
+            shopCloseButton = sCloseBtn;
+            shopHatButton = sHatBtn;
+            shopOutfitButton = sOutfitBtn;
+            shopPantsButton = sPantsBtn;
+            shopBootsButton = sBootsBtn;
+            if (coinsTxt != null) coinsText = coinsTxt;
+            if (keyTxt != null) keyStatusText = keyTxt;
+            if (nextLvlBtn != null) nextLevelButton = nextLvlBtn;
+        }
+
         private void Awake()
         {
             if (gameLoop == null) gameLoop = FindAnyObjectByType<GameLoop>();
             if (audioManager == null) audioManager = FindAnyObjectByType<SynthesizedAudioManager>();
             if (liveManager == null) liveManager = FindAnyObjectByType<LiveServicesManager>();
+            if (heroWardrobe == null) heroWardrobe = FindAnyObjectByType<HeroWardrobe>();
         }
 
         private void OnEnable()
@@ -147,7 +215,10 @@ namespace SkyParkour
                 gameLoop.ProgressChanged += OnProgressChanged;
                 gameLoop.LivesChanged += OnLivesChanged;
                 gameLoop.CoinsChanged += OnCoinsChanged;
+                gameLoop.DiamondsChanged += OnBankDiamondsChanged;
                 gameLoop.KeyStatusChanged += OnKeyStatusChanged;
+                gameLoop.FlowerStatusChanged += OnFlowerStatusChanged;
+                gameLoop.SecretWeaponStatusChanged += OnSecretWeaponStatusChanged;
             }
 
             playButton?.onClick.AddListener(OnPlayClicked);
@@ -158,7 +229,17 @@ namespace SkyParkour
             restartButton?.onClick.AddListener(OnRestartClicked);
             titleButton?.onClick.AddListener(OnTitleClicked);
             titleLevel2Button?.onClick.AddListener(OnSwitchLevelClicked);
-            nextLevelButton?.onClick.AddListener(OnSwitchLevelClicked);
+            nextLevelButton?.onClick.AddListener(OnNextLevelClicked);
+
+            shopButton?.onClick.AddListener(OpenShop);
+            shopCloseButton?.onClick.AddListener(CloseShop);
+            shopHatButton?.onClick.AddListener(() => OnBuyWardrobe("hat", HatCost, "Şapka"));
+            shopOutfitButton?.onClick.AddListener(() => OnBuyWardrobe("outfit", OutfitCost, "Elbise"));
+            shopPantsButton?.onClick.AddListener(() => OnBuyWardrobe("pants", PantsCost, "Pantolon"));
+            shopBootsButton?.onClick.AddListener(() => OnBuyWardrobe("boots", BootsCost, "Bot"));
+
+            BindLevelButtons(titleLevelButtons);
+            BindLevelButtons(pauseLevelButtons);
 
             if (musicSlider != null && audioManager != null)
             {
@@ -172,6 +253,17 @@ namespace SkyParkour
             }
         }
 
+        private void BindLevelButtons(Button[] buttons)
+        {
+            if (buttons == null) return;
+            for (int i = 0; i < buttons.Length; i++)
+            {
+                if (buttons[i] == null) continue;
+                int levelIndex = i;
+                buttons[i].onClick.AddListener(() => OnLevelSelectClicked(levelIndex));
+            }
+        }
+
         private void OnDisable()
         {
             if (gameLoop != null)
@@ -180,7 +272,10 @@ namespace SkyParkour
                 gameLoop.ProgressChanged -= OnProgressChanged;
                 gameLoop.LivesChanged -= OnLivesChanged;
                 gameLoop.CoinsChanged -= OnCoinsChanged;
+                gameLoop.DiamondsChanged -= OnBankDiamondsChanged;
                 gameLoop.KeyStatusChanged -= OnKeyStatusChanged;
+                gameLoop.FlowerStatusChanged -= OnFlowerStatusChanged;
+                gameLoop.SecretWeaponStatusChanged -= OnSecretWeaponStatusChanged;
             }
         }
 
@@ -200,6 +295,10 @@ namespace SkyParkour
                 gemFillBar.fillAmount = 0f;
                 _displayedGemFill = 0f;
             }
+            if (shopPanel != null)
+            {
+                shopPanel.SetActive(false);
+            }
 
             if (gameLoop != null)
             {
@@ -208,15 +307,17 @@ namespace SkyParkour
                 OnLivesChanged(gameLoop.Lives, gameLoop.MaxLives);
                 OnCoinsChanged(gameLoop.CoinsCollected);
                 OnKeyStatusChanged(gameLoop.HasKey);
+                OnFlowerStatusChanged(gameLoop.HasFlower);
+                OnSecretWeaponStatusChanged(gameLoop.HasSecretWeapon, gameLoop.SecretWeaponName);
             }
+            OnBankDiamondsChanged(PlayerProgressBank.TotalDiamonds);
+            RefreshLevelSelectButtons();
+            RefreshShopUI();
         }
 
         private void Update()
         {
-            if (gameLoop == null)
-            {
-                return;
-            }
+            if (gameLoop == null) return;
 
             if (gameLoop.State == RunState.Ready)
             {
@@ -228,7 +329,7 @@ namespace SkyParkour
                 }
 
                 var kb = Keyboard.current;
-                if (kb != null && (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame))
+                if (kb != null && (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame) && (shopPanel == null || !shopPanel.activeSelf))
                 {
                     OnPlayClicked();
                 }
@@ -251,19 +352,13 @@ namespace SkyParkour
 
         public void TriggerMilestoneMoment(string message)
         {
-            if (_milestoneRoutine != null)
-            {
-                StopCoroutine(_milestoneRoutine);
-            }
+            if (_milestoneRoutine != null) StopCoroutine(_milestoneRoutine);
             _milestoneRoutine = StartCoroutine(MilestoneCoroutine(message));
         }
 
         private IEnumerator MilestoneCoroutine(string message)
         {
-            if (milestoneBannerText != null)
-            {
-                milestoneBannerText.text = message;
-            }
+            if (milestoneBannerText != null) milestoneBannerText.text = message;
 
             if (milestoneFlashImage != null)
             {
@@ -279,26 +374,18 @@ namespace SkyParkour
 
             if (milestoneBannerRect != null)
             {
-                yield return Ease.Tween(0.35f, t =>
-                {
-                    milestoneBannerRect.localScale = Vector3.one * t;
-                }, Ease.OutBack, unscaled: true);
-
+                yield return Ease.Tween(0.35f, t => milestoneBannerRect.localScale = Vector3.one * t, Ease.OutBack, unscaled: true);
                 yield return new WaitForSecondsRealtime(1.1f);
-
-                yield return Ease.Tween(0.20f, t =>
-                {
-                    milestoneBannerRect.localScale = Vector3.one * (1f - t);
-                }, Ease.OutCubic, unscaled: true);
+                yield return Ease.Tween(0.20f, t => milestoneBannerRect.localScale = Vector3.one * (1f - t), Ease.OutCubic, unscaled: true);
                 milestoneBannerRect.localScale = Vector3.zero;
             }
-
             _milestoneRoutine = null;
         }
 
         private void OnPlayClicked()
         {
             audioManager?.PlayUiClick();
+            if (shopPanel != null) shopPanel.SetActive(false);
             gameLoop?.StartRun();
         }
 
@@ -306,6 +393,7 @@ namespace SkyParkour
         {
             audioManager?.PlayUiClick();
             gameLoop?.TogglePause();
+            RefreshLevelSelectButtons();
         }
 
         private void OnResumeClicked()
@@ -332,6 +420,149 @@ namespace SkyParkour
             gameLoop?.LoadLevelByIndex(targetOtherLevelIndex);
         }
 
+        private void OnNextLevelClicked()
+        {
+            audioManager?.PlayUiClick();
+            gameLoop?.LoadNextLevel();
+        }
+
+        private void OnLevelSelectClicked(int levelIndex)
+        {
+            audioManager?.PlayUiClick();
+            if (!PlayerProgressBank.IsLevelUnlocked(levelIndex))
+            {
+                TriggerMilestoneMoment($"ÖNCE BÖLÜM {levelIndex} TAMAMLA!");
+                return;
+            }
+            gameLoop?.LoadLevelByIndex(levelIndex);
+        }
+
+        public void OpenShop()
+        {
+            if (shopPanel == null) return;
+            audioManager?.PlayUiClick();
+            if (gameLoop != null && gameLoop.State == RunState.Running)
+            {
+                _wasPausedBeforeShop = false;
+                Time.timeScale = 0f;
+            }
+            else
+            {
+                _wasPausedBeforeShop = true;
+            }
+            shopPanel.SetActive(true);
+            RefreshShopUI();
+        }
+
+        public void CloseShop()
+        {
+            if (shopPanel == null) return;
+            audioManager?.PlayUiClick();
+            shopPanel.SetActive(false);
+            if (gameLoop != null && gameLoop.State == RunState.Running && !_wasPausedBeforeShop)
+            {
+                Time.timeScale = 1f;
+            }
+        }
+
+        public void OnBuyWardrobe(string slot, int cost, string label)
+        {
+            audioManager?.PlayUiClick();
+            bool ok = PlayerProgressBank.BuyOrToggleWardrobe(slot, cost, out bool justBought);
+            if (!ok)
+            {
+                if (shopFeedbackText != null)
+                {
+                    shopFeedbackText.text = $"{label} için {cost} elmas gerekli! (Mevcut: {PlayerProgressBank.TotalDiamonds})";
+                    shopFeedbackText.color = Palette.Hazard;
+                }
+                return;
+            }
+
+            if (heroWardrobe == null) heroWardrobe = FindAnyObjectByType<HeroWardrobe>();
+            heroWardrobe?.ApplyFromBank();
+            gameLoop?.NotifyBankDiamondsChanged();
+            RefreshShopUI();
+
+            if (shopFeedbackText != null)
+            {
+                bool eq = PlayerProgressBank.IsWardrobeEquipped(slot);
+                shopFeedbackText.text = justBought ? $"{label} satın alındı & giyildi!" : (eq ? $"{label} giyildi!" : $"{label} çıkarıldı.");
+                shopFeedbackText.color = Palette.Accent;
+            }
+        }
+
+        public void RefreshShopUI()
+        {
+            int bank = PlayerProgressBank.TotalDiamonds;
+            bool unlocked = bank >= 1 || PlayerProgressBank.HasAnyWardrobeItem();
+
+            if (shopButton != null)
+            {
+                shopButton.gameObject.SetActive(unlocked);
+            }
+            if (shopDiamondsText != null)
+            {
+                shopDiamondsText.text = $"ELMAS BANKASI: {bank}";
+            }
+
+            UpdateShopButtonText(shopHatButton, "hat", "ŞAPKA", HatCost);
+            UpdateShopButtonText(shopOutfitButton, "outfit", "ELBİSE", OutfitCost);
+            UpdateShopButtonText(shopPantsButton, "pants", "PANTOLON", PantsCost);
+            UpdateShopButtonText(shopBootsButton, "boots", "BOT", BootsCost);
+        }
+
+        private static void UpdateShopButtonText(Button btn, string slot, string title, int cost)
+        {
+            if (btn == null) return;
+            var txt = btn.GetComponentInChildren<TextMeshProUGUI>(true);
+            if (txt == null) return;
+
+            if (!PlayerProgressBank.IsWardrobeOwned(slot))
+            {
+                txt.text = $"{title} ({cost} ELMAS)";
+            }
+            else if (PlayerProgressBank.IsWardrobeEquipped(slot))
+            {
+                txt.text = $"{title}: GİYİLİ";
+            }
+            else
+            {
+                txt.text = $"{title}: ÇIKARILDI";
+            }
+        }
+
+        public void RefreshLevelSelectButtons()
+        {
+            RefreshButtonArray(titleLevelButtons);
+            RefreshButtonArray(pauseLevelButtons);
+
+            if (titleLevel2Button != null)
+            {
+                bool ok = PlayerProgressBank.IsLevelUnlocked(targetOtherLevelIndex);
+                titleLevel2Button.interactable = ok;
+            }
+        }
+
+        private static void RefreshButtonArray(Button[] buttons)
+        {
+            if (buttons == null) return;
+            int activeIdx = SceneManager.GetActiveScene().buildIndex;
+            for (int i = 0; i < buttons.Length; i++)
+            {
+                if (buttons[i] == null) continue;
+                bool unlocked = PlayerProgressBank.IsLevelUnlocked(i);
+                buttons[i].interactable = unlocked;
+                var txt = buttons[i].GetComponentInChildren<TextMeshProUGUI>(true);
+                if (txt != null)
+                {
+                    if (!unlocked) txt.text = $"B{i + 1} KİLİT";
+                    else if (i == activeIdx) txt.text = $"B{i + 1} (AKTİF)";
+                    else txt.text = $"BÖLÜM {i + 1}";
+                }
+            }
+        }
+
         private void OnStateChanged(RunState state)
         {
             ApplyStatePanels(state, fade: true);
@@ -344,15 +575,35 @@ namespace SkyParkour
             if (pausePanel != null) pausePanel.SetActive(state == RunState.Paused);
             if (endedPanel != null) endedPanel.SetActive(state == RunState.Won || state == RunState.Lost);
 
+            if (shopPanel != null && state != RunState.Running && state != RunState.Paused)
+            {
+                shopPanel.SetActive(false);
+            }
+
+            if (state == RunState.Ready || state == RunState.Paused)
+            {
+                RefreshLevelSelectButtons();
+            }
+
             if (state == RunState.Won || state == RunState.Lost)
             {
                 if (endedTitleText != null)
                 {
-                    endedTitleText.text = state == RunState.Won ? "COURSE COMPLETE!" : "RUN FAILED";
+                    endedTitleText.text = state == RunState.Won ? "BÖLÜM TAMAMLANDI!" : "BAŞARISIZ OLDU";
                     endedTitleText.color = state == RunState.Won ? Palette.Accent : Palette.Hazard;
+                }
+                if (nextLevelButton != null)
+                {
+                    int nextIndex = SceneManager.GetActiveScene().buildIndex + 1;
+                    bool canAdvance = state == RunState.Won
+                        && nextIndex < SceneManager.sceneCountInBuildSettings
+                        && PlayerProgressBank.IsLevelUnlocked(nextIndex);
+                    nextLevelButton.gameObject.SetActive(canAdvance);
                 }
                 UpdateEndedStatsText();
             }
+
+            RefreshShopUI();
 
             if (fade && fadeOverlayImage != null)
             {
@@ -374,10 +625,7 @@ namespace SkyParkour
             _fadeRoutine = null;
         }
 
-        private void OnProgressChanged(int collected, int total)
-        {
-            UpdateProgressImmediate(collected, total);
-        }
+        private void OnProgressChanged(int collected, int total) => UpdateProgressImmediate(collected, total);
 
         private void UpdateProgressImmediate(int collected, int total)
         {
@@ -389,10 +637,7 @@ namespace SkyParkour
             if (gemFillBar != null)
             {
                 float target = total > 0 ? Mathf.Clamp01((float)collected / total) : 0f;
-                if (_gemBarRoutine != null)
-                {
-                    StopCoroutine(_gemBarRoutine);
-                }
+                if (_gemBarRoutine != null) StopCoroutine(_gemBarRoutine);
                 if (gameObject.activeInHierarchy)
                 {
                     _gemBarRoutine = StartCoroutine(TweenGemBarCoroutine(_displayedGemFill, target));
@@ -410,28 +655,28 @@ namespace SkyParkour
             yield return Ease.Tween(0.30f, t =>
             {
                 _displayedGemFill = Mathf.Lerp(from, to, t);
-                if (gemFillBar != null)
-                {
-                    gemFillBar.fillAmount = _displayedGemFill;
-                }
+                if (gemFillBar != null) gemFillBar.fillAmount = _displayedGemFill;
             }, Ease.OutCubic, unscaled: true);
             _gemBarRoutine = null;
         }
 
         private void OnLivesChanged(int lives, int maxLives)
         {
-            if (livesText != null)
-            {
-                livesText.text = $"HEARTS {lives} / {maxLives}";
-            }
+            if (livesText != null) livesText.text = $"CAN {lives} / {maxLives}";
         }
 
         private void OnCoinsChanged(int coins)
         {
-            if (coinsText != null)
+            if (coinsText != null) coinsText.text = $"ALTIN {coins}";
+        }
+
+        private void OnBankDiamondsChanged(int bankDiamonds)
+        {
+            if (bankDiamondsText != null)
             {
-                coinsText.text = $"ALTIN {coins}";
+                bankDiamondsText.text = $"ELMAS {bankDiamonds}";
             }
+            RefreshShopUI();
         }
 
         private void OnKeyStatusChanged(bool hasKey)
@@ -443,18 +688,32 @@ namespace SkyParkour
             }
         }
 
+        private void OnFlowerStatusChanged(bool hasFlower)
+        {
+            if (flowerStatusText != null)
+            {
+                flowerStatusText.text = hasFlower ? "ÇİÇEK: VAR" : "ÇİÇEK: YOK";
+                flowerStatusText.color = hasFlower ? Palette.FlowerRose : Palette.UiText;
+            }
+        }
+
+        private void OnSecretWeaponStatusChanged(bool hasSecret, string weaponName)
+        {
+            if (weaponStatusText != null)
+            {
+                weaponStatusText.text = $"SİLAH: {weaponName}";
+                weaponStatusText.color = hasSecret ? Palette.KeyGold : Palette.SwordSteel;
+            }
+        }
+
         private void UpdateEndedStatsText()
         {
-            if (endedStatsText == null || gameLoop == null)
-            {
-                return;
-            }
-
+            if (endedStatsText == null || gameLoop == null) return;
             string rank = liveManager != null ? liveManager.RankDisplay : "Rank: offline";
             string best = gameLoop.BestTime > 0f ? $"{gameLoop.BestTime:0.0}s" : "--";
             endedStatsText.text =
-                $"Time: {gameLoop.ElapsedTime:0.0}s   |   Best: {best}\n" +
-                $"Gems: {gameLoop.GemsCollected} / {gameLoop.TotalGems}   |   {rank}";
+                $"Süre: {gameLoop.ElapsedTime:0.0}s   |   En İyi: {best}\n" +
+                $"Gem: {gameLoop.GemsCollected} / {gameLoop.TotalGems}   |   Elmas Bankası: {PlayerProgressBank.TotalDiamonds}   |   {rank}";
         }
     }
 }

@@ -2,18 +2,35 @@ using UnityEngine;
 
 namespace SkyParkour
 {
+    public enum MusicMood
+    {
+        Exploration,
+        Tension,
+        GirlRescue
+    }
+
     /// <summary>
-    /// Procedural PCM audio synthesizer and headless-safe gain/ducking layer.
+    /// Procedural PCM SFX synthesizer and adaptive 3-state crossfading music controller
+    /// (Exploration, Tension/Combat, GirlRescue) with pause ducking and WebGL-safe volume control.
     /// </summary>
     public class SynthesizedAudioManager : MonoBehaviour
     {
         private const int SampleRate = 44100;
+        private const float CrossfadeSeconds = 1.1f;
+        private const float TensionHoldSeconds = 4.5f;
 
         [SerializeField] private GameLoop gameLoop;
         [Range(0f, 1f)] [SerializeField] private float musicVolume = 0.65f;
         [Range(0f, 1f)] [SerializeField] private float sfxVolume = 0.85f;
 
-        private AudioSource _ambientSource;
+        [Header("Music Tracks (Optional Inspector Overrides; else loads Resources/Music/*)")]
+        [SerializeField] private AudioClip explorationMusicClip;
+        [SerializeField] private AudioClip tensionMusicClip;
+        [SerializeField] private AudioClip girlRescueMusicClip;
+
+        private AudioSource _musicSourceA;
+        private AudioSource _musicSourceB;
+        private AudioSource _activeMusicSource;
         private AudioSource _sfxSource;
         private AudioSource _milestoneSource;
 
@@ -24,6 +41,16 @@ namespace SkyParkour
         private AudioClip _milestoneClip;
         private AudioClip _uiClickClip;
         private AudioClip _ambientClip;
+
+        private float _crossfadeAlpha = 1f;
+        private float _scanTimer;
+        private float _tensionHoldTimer;
+        private bool _girlMusicLocked;
+
+        private ParkourPlayerController _player;
+        private SpaceMonster[] _monsters;
+        private FlyingHazardDrone[] _drones;
+        private HazardSweeper[] _sweepers;
 
         public float MusicVolume
         {
@@ -45,8 +72,10 @@ namespace SkyParkour
             }
         }
 
-        public AudioSource AmbientSource => _ambientSource;
+        public MusicMood CurrentMood { get; private set; } = MusicMood.Exploration;
+        public AudioSource AmbientSource => _activeMusicSource != null ? _activeMusicSource : _musicSourceA;
         public AudioSource SfxSource => _sfxSource;
+        public AudioClip ActiveMusicClip => _activeMusicSource != null ? _activeMusicSource.clip : null;
         public AudioClip PickupClip => _pickupClip;
         public AudioClip MilestoneClip => _milestoneClip;
 
@@ -57,10 +86,9 @@ namespace SkyParkour
                 gameLoop = FindAnyObjectByType<GameLoop>();
             }
 
-            _ambientSource = gameObject.AddComponent<AudioSource>();
-            _ambientSource.loop = true;
-            _ambientSource.playOnAwake = false;
-            _ambientSource.spatialBlend = 0f;
+            _musicSourceA = CreateLoopSource();
+            _musicSourceB = CreateLoopSource();
+            _activeMusicSource = _musicSourceA;
 
             _sfxSource = gameObject.AddComponent<AudioSource>();
             _sfxSource.loop = false;
@@ -73,9 +101,40 @@ namespace SkyParkour
             _milestoneSource.spatialBlend = 0f;
 
             BuildAllClips();
-            _ambientSource.clip = _ambientClip;
+            ResolveMusicClips();
+
+            SetMusicMood(MusicMood.Exploration, immediate: true);
             ApplyVolumes();
-            _ambientSource.Play();
+        }
+
+        private AudioSource CreateLoopSource()
+        {
+            var src = gameObject.AddComponent<AudioSource>();
+            src.loop = true;
+            src.playOnAwake = false;
+            src.spatialBlend = 0f;
+            src.volume = 0f;
+            return src;
+        }
+
+        private void ResolveMusicClips()
+        {
+            if (explorationMusicClip == null)
+            {
+                explorationMusicClip = Resources.Load<AudioClip>("Music/ExplorationMusic");
+            }
+            if (tensionMusicClip == null)
+            {
+                tensionMusicClip = Resources.Load<AudioClip>("Music/TensionMusic");
+            }
+            if (girlRescueMusicClip == null)
+            {
+                girlRescueMusicClip = Resources.Load<AudioClip>("Music/GirlRescueMusic");
+            }
+
+            if (explorationMusicClip == null) explorationMusicClip = _ambientClip;
+            if (tensionMusicClip == null) tensionMusicClip = _ambientClip;
+            if (girlRescueMusicClip == null) girlRescueMusicClip = _ambientClip;
         }
 
         private void OnEnable()
@@ -92,6 +151,142 @@ namespace SkyParkour
             {
                 gameLoop.StateChanged -= OnStateChanged;
             }
+        }
+
+        private void Update()
+        {
+            if (_crossfadeAlpha < 1f)
+            {
+                _crossfadeAlpha = Mathf.Min(1f, _crossfadeAlpha + Time.unscaledDeltaTime / Mathf.Max(0.05f, CrossfadeSeconds));
+                ApplyVolumes();
+            }
+
+            if (gameLoop == null || gameLoop.State != RunState.Running || _girlMusicLocked)
+            {
+                return;
+            }
+
+            _scanTimer -= Time.unscaledDeltaTime;
+            if (_tensionHoldTimer > 0f)
+            {
+                _tensionHoldTimer = Mathf.Max(0f, _tensionHoldTimer - Time.unscaledDeltaTime);
+            }
+
+            if (_scanTimer > 0f)
+            {
+                return;
+            }
+            _scanTimer = 0.25f;
+
+            if (DetectTensionThreat())
+            {
+                _tensionHoldTimer = TensionHoldSeconds;
+                if (CurrentMood != MusicMood.Tension)
+                {
+                    SetMusicMood(MusicMood.Tension);
+                }
+            }
+            else if (_tensionHoldTimer <= 0f && CurrentMood == MusicMood.Tension)
+            {
+                SetMusicMood(MusicMood.Exploration);
+            }
+        }
+
+        private bool DetectTensionThreat()
+        {
+            if (gameLoop != null && gameLoop.Lives <= 1)
+            {
+                return true;
+            }
+
+            if (_player == null)
+            {
+                _player = FindAnyObjectByType<ParkourPlayerController>();
+            }
+            if (_player == null)
+            {
+                return false;
+            }
+            if (_player.IsInMud)
+            {
+                return true;
+            }
+
+            Vector3 p = _player.transform.position;
+
+            if (_monsters == null) _monsters = FindObjectsByType<SpaceMonster>(FindObjectsSortMode.None);
+            for (int i = 0; i < _monsters.Length; i++)
+            {
+                if (_monsters[i] != null && _monsters[i].IsAlive && (_monsters[i].transform.position - p).sqrMagnitude <= 17f * 17f)
+                {
+                    return true;
+                }
+            }
+
+            if (_drones == null) _drones = FindObjectsByType<FlyingHazardDrone>(FindObjectsSortMode.None);
+            for (int i = 0; i < _drones.Length; i++)
+            {
+                if (_drones[i] != null && _drones[i].gameObject.activeInHierarchy && (_drones[i].transform.position - p).sqrMagnitude <= 15f * 15f)
+                {
+                    return true;
+                }
+            }
+
+            if (_sweepers == null) _sweepers = FindObjectsByType<HazardSweeper>(FindObjectsSortMode.None);
+            for (int i = 0; i < _sweepers.Length; i++)
+            {
+                if (_sweepers[i] != null && _sweepers[i].gameObject.activeInHierarchy && (_sweepers[i].transform.position - p).sqrMagnitude <= 10f * 10f)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        public void TriggerGirlFoundMusic()
+        {
+            _girlMusicLocked = true;
+            SetMusicMood(MusicMood.GirlRescue);
+        }
+
+        public void SetMusicMood(MusicMood mood, bool immediate = false)
+        {
+            AudioClip targetClip = mood switch
+            {
+                MusicMood.Tension => tensionMusicClip,
+                MusicMood.GirlRescue => girlRescueMusicClip,
+                _ => explorationMusicClip
+            };
+            if (targetClip == null) targetClip = _ambientClip;
+
+            if (_activeMusicSource != null && _activeMusicSource.clip == targetClip && _activeMusicSource.isPlaying && CurrentMood == mood)
+            {
+                return;
+            }
+
+            CurrentMood = mood;
+            AudioSource nextSource = _activeMusicSource == _musicSourceA ? _musicSourceB : _musicSourceA;
+            if (nextSource == null)
+            {
+                return;
+            }
+
+            nextSource.clip = targetClip;
+            if (!nextSource.isPlaying)
+            {
+                nextSource.time = 0f;
+                nextSource.Play();
+            }
+
+            _activeMusicSource = nextSource;
+            _crossfadeAlpha = immediate ? 1f : 0f;
+            if (immediate)
+            {
+                AudioSource prevSource = _activeMusicSource == _musicSourceA ? _musicSourceB : _musicSourceA;
+                if (prevSource != null) prevSource.Stop();
+            }
+            ApplyVolumes();
         }
 
         public void PlayPickup()
@@ -138,18 +333,40 @@ namespace SkyParkour
             _sfxSource.PlayOneShot(_uiClickClip, sfxVolume * 0.8f);
         }
 
-        private void OnStateChanged(RunState _)
+        private void OnStateChanged(RunState state)
         {
+            if (state == RunState.Ready)
+            {
+                _girlMusicLocked = false;
+                _tensionHoldTimer = 0f;
+                _monsters = null;
+                _drones = null;
+                _sweepers = null;
+                SetMusicMood(MusicMood.Exploration, immediate: false);
+            }
             ApplyVolumes();
         }
 
         private void ApplyVolumes()
         {
-            float duck = (gameLoop != null && gameLoop.State == RunState.Paused) ? 0.5f : 1f;
-            if (_ambientSource != null)
+            float duck = (gameLoop != null && gameLoop.State == RunState.Paused) ? 0.45f : 1f;
+            float targetMusic = musicVolume * 0.48f * duck;
+
+            AudioSource prevSource = _activeMusicSource == _musicSourceA ? _musicSourceB : _musicSourceA;
+            if (_activeMusicSource != null)
             {
-                _ambientSource.volume = musicVolume * 0.32f * duck;
+                _activeMusicSource.volume = targetMusic * _crossfadeAlpha;
             }
+            if (prevSource != null)
+            {
+                float prevVol = targetMusic * (1f - _crossfadeAlpha);
+                prevSource.volume = prevVol;
+                if (_crossfadeAlpha >= 0.999f && prevSource.isPlaying)
+                {
+                    prevSource.Stop();
+                }
+            }
+
             if (_sfxSource != null)
             {
                 _sfxSource.volume = sfxVolume;

@@ -16,6 +16,7 @@ namespace SkyParkour
         [SerializeField] private TouchHoldButton jumpButton;
         [SerializeField] private TouchHoldButton crouchButton;
         [SerializeField] private TouchHoldButton attackButton;
+        [SerializeField] private TouchHoldButton carryButton;
 
         private void Awake()
         {
@@ -35,6 +36,10 @@ namespace SkyParkour
             {
                 attackButton.Pressed += OnAttackPressed;
             }
+            if (carryButton != null)
+            {
+                carryButton.Pressed += OnCarryPressed;
+            }
         }
 
         private void OnDisable()
@@ -46,6 +51,10 @@ namespace SkyParkour
             if (attackButton != null)
             {
                 attackButton.Pressed -= OnAttackPressed;
+            }
+            if (carryButton != null)
+            {
+                carryButton.Pressed -= OnCarryPressed;
             }
             playerController?.SetTouchMove(Vector2.zero);
             playerController?.SetTouchCrouch(false);
@@ -88,6 +97,11 @@ namespace SkyParkour
         private void OnAttackPressed()
         {
             playerController?.TriggerTouchAttack();
+        }
+
+        private void OnCarryPressed()
+        {
+            playerController?.TriggerTouchCarry();
         }
     }
 }

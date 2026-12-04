@@ -12,21 +12,33 @@ namespace SkyParkour
         [SerializeField] private float chaseSpeed = 4.0f;
         [SerializeField] private float aggroRange = 9.0f;
         [SerializeField] private int maxHealth = 2;
+        [SerializeField] private bool requiresSecretWeapon = false;
+        [SerializeField] private int armoredMaxHealth = 12;
 
         private Vector3 _originPos;
         private int _health;
         private float _hitFlashTimer;
         private float _damageCooldown;
+        private float _warnCooldown;
         private Vector3 _knockVel;
         private Transform _playerTf;
         private GameLoop _gameLoop;
 
         public bool IsAlive => _health > 0 && gameObject.activeInHierarchy;
+        public bool RequiresSecretWeapon => requiresSecretWeapon;
+        public int CurrentHealth => _health;
 
         private void Awake()
         {
             _originPos = transform.position;
-            _health = maxHealth;
+            _health = requiresSecretWeapon ? Mathf.Max(maxHealth, armoredMaxHealth) : maxHealth;
+        }
+
+        public void ConfigureArmor(bool needsSecretWeapon, int armoredHp = 12)
+        {
+            requiresSecretWeapon = needsSecretWeapon;
+            armoredMaxHealth = armoredHp;
+            _health = requiresSecretWeapon ? Mathf.Max(maxHealth, armoredMaxHealth) : maxHealth;
         }
 
         private void Start()
@@ -47,6 +59,10 @@ namespace SkyParkour
             }
 
             float dt = Time.deltaTime;
+            if (_warnCooldown > 0f)
+            {
+                _warnCooldown -= dt;
+            }
             if (_hitFlashTimer > 0f)
             {
                 _hitFlashTimer -= dt;
@@ -106,24 +122,41 @@ namespace SkyParkour
             transform.position = next;
         }
 
-        public void TakeStaffHit(Vector3 hitDirection, int damage = 1)
+        public void TakeStaffHit(Vector3 hitDirection, int damage = 1, bool isSecretWeapon = false)
         {
             if (_health <= 0)
             {
                 return;
             }
 
-            _health -= Mathf.Max(1, damage);
+            int appliedDamage = (requiresSecretWeapon && !isSecretWeapon) ? 1 : Mathf.Max(1, damage);
+            _health -= appliedDamage;
             _hitFlashTimer = 0.25f;
 
             Vector3 dir = hitDirection;
             dir.y = 0f;
             if (dir.sqrMagnitude > 0.001f)
             {
-                _knockVel = dir.normalized * 6.5f;
+                float knock = (requiresSecretWeapon && !isSecretWeapon) ? 2.5f : (isSecretWeapon ? 9.5f : 6.5f);
+                _knockVel = dir.normalized * knock;
             }
 
-            FloatingTextPopup.Spawn(transform.position + Vector3.up * 1.4f, "VURDU!", Palette.Accent);
+            if (requiresSecretWeapon && !isSecretWeapon)
+            {
+                if (_warnCooldown <= 0f)
+                {
+                    _warnCooldown = 0.9f;
+                    FloatingTextPopup.Spawn(transform.position + Vector3.up * 1.5f, "ZIRHLI! GİZLİ SİLAH BUL!", Palette.Hazard);
+                }
+            }
+            else if (isSecretWeapon)
+            {
+                FloatingTextPopup.Spawn(transform.position + Vector3.up * 1.5f, "GİZLİ SİLAH KRİTİK!", Palette.KeyGold);
+            }
+            else
+            {
+                FloatingTextPopup.Spawn(transform.position + Vector3.up * 1.4f, "VURDU!", Palette.Accent);
+            }
 
             if (_health <= 0)
             {

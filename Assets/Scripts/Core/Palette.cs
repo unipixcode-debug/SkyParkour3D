@@ -59,6 +59,23 @@ namespace SkyParkour
         public static readonly Color GateMetal = FromHex("#3B465E");
         public static readonly Color KeyGold = FromHex("#FFE066");
 
+        // Expansion (Weapons, Doors, Puzzles, Drones, Flower & NPC)
+        public static readonly Color SwordSteel = FromHex("#D6E0EB");
+        public static readonly Color ShieldBronze = FromHex("#C48A47");
+        public static readonly Color ShieldIron = FromHex("#4E5A6E");
+        public static readonly Color FlowerRose = FromHex("#FF3E78");
+        public static readonly Color FlowerLeaf = FromHex("#34C768");
+        public static readonly Color GirlDress = FromHex("#F472B6");
+        public static readonly Color GirlHair = FromHex("#4A2C1D");
+        public static readonly Color ButtonActive = FromHex("#2BFF88");
+        public static readonly Color ButtonIdle = FromHex("#FF6A2B");
+        public static readonly Color DroneCore = FromHex("#FF2942");
+        public static readonly Color RockGray = FromHex("#787672");
+        public static readonly Color AltarGlow = FromHex("#3DE8FF");
+        public static readonly Color WardrobeRoyal = FromHex("#2C5BE0");
+        public static readonly Color WardrobeGold = FromHex("#F5C542");
+        public static readonly Color WardrobeLeather = FromHex("#3A2A22");
+
         private static Color FromHex(string hex)
         {
             if (ColorUtility.TryParseHtmlString(hex, out Color color))

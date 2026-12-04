@@ -51,6 +51,9 @@ namespace SkyParkour
                 gameLoop.CoinCollected += OnCoinCollected;
                 gameLoop.DiamondCollected += OnDiamondCollected;
                 gameLoop.KeyCollected += OnKeyCollected;
+                gameLoop.FlowerCollected += OnFlowerCollected;
+                gameLoop.GirlRescuedEvent += OnGirlRescued;
+                gameLoop.SecretWeaponCollected += OnSecretWeaponCollected;
                 gameLoop.MonsterDefeated += OnMonsterDefeated;
                 gameLoop.CheckpointReached += OnCheckpointReached;
                 gameLoop.PlayerDamaged += OnPlayerDamaged;
@@ -73,6 +76,9 @@ namespace SkyParkour
                 gameLoop.CoinCollected -= OnCoinCollected;
                 gameLoop.DiamondCollected -= OnDiamondCollected;
                 gameLoop.KeyCollected -= OnKeyCollected;
+                gameLoop.FlowerCollected -= OnFlowerCollected;
+                gameLoop.GirlRescuedEvent -= OnGirlRescued;
+                gameLoop.SecretWeaponCollected -= OnSecretWeaponCollected;
                 gameLoop.MonsterDefeated -= OnMonsterDefeated;
                 gameLoop.CheckpointReached -= OnCheckpointReached;
                 gameLoop.PlayerDamaged -= OnPlayerDamaged;
@@ -120,6 +126,32 @@ namespace SkyParkour
             FloatingTextPopup.Spawn(worldPos, "ANAHTAR ALINDI!", Palette.KeyGold);
             audioManager?.PlayMilestone();
             shellUI?.TriggerMilestoneMoment("ANAHTAR ALINDI!");
+        }
+
+        private void OnFlowerCollected(Vector3 worldPos)
+        {
+            TriggerCollectorPop();
+            vfxManager?.PlayPickupBurst(worldPos);
+            FloatingTextPopup.Spawn(worldPos, "ÇİÇEK ALINDI!", Palette.FlowerRose);
+            audioManager?.PlayMilestone();
+            shellUI?.TriggerMilestoneMoment("GÜL ÇİÇEĞİ ALINDI!");
+        }
+
+        private void OnGirlRescued(Vector3 worldPos)
+        {
+            TriggerCollectorPop();
+            vfxManager?.PlayMilestoneConfetti(worldPos);
+            audioManager?.PlayMilestone();
+            shellUI?.TriggerMilestoneMoment(gameLoop != null && gameLoop.HasFlower ? "KIZ KURTARILDI & ÇİÇEK VERİLDİ!" : "KIZ KURTARILDI!");
+        }
+
+        private void OnSecretWeaponCollected(Vector3 worldPos, string weaponName)
+        {
+            TriggerCollectorPop();
+            vfxManager?.PlayMilestoneConfetti(worldPos);
+            FloatingTextPopup.Spawn(worldPos, $"GİZLİ SİLAH: {weaponName}!", Palette.KeyGold);
+            audioManager?.PlayMilestone();
+            shellUI?.TriggerMilestoneMoment($"GİZLİ SİLAH ALINDI: {weaponName}");
         }
 
         private void OnMonsterDefeated(Vector3 worldPos)

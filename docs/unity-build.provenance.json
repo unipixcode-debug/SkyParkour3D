@@ -6,8 +6,8 @@
   },
   "outcome": "success",
   "exitCode": 0,
-  "startedAt": "2026-12-03T23:57:33.589Z",
-  "endedAt": "2026-12-04T00:03:28.314Z",
+  "startedAt": "2026-12-04T00:53:58.253Z",
+  "endedAt": "2026-12-04T01:01:11.079Z",
   "editor": {
     "version": "6000.6.11f1",
     "changeset": "34837772f4f8",
@@ -17,11 +17,11 @@
     "target": "WebGL",
     "profile": "Assets/Settings/Build Profiles/WebGL.asset",
     "outputPath": "docs",
-    "logFile": "Logs/build-WebGL-1796342253416.log"
+    "logFile": "Logs/build-WebGL-1796345638077.log"
   },
   "source": {
     "vcs": "git",
-    "revision": "de5a8b4da3d3b048ba821fd4cb06d98bf60802b4",
+    "revision": "09216f33dce2424b338877760d7e5d04b205abe9",
     "dirty": true
   },
   "packages": {
