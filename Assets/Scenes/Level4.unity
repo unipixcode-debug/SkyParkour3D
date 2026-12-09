@@ -27058,11 +27058,17 @@ MonoBehaviour:
   gameplayCamera: {fileID: 459438514}
   verticalSmooth: 8
   yawSmooth: 2.5
+  maxAutoYawOffset: 30
+  yawDeadzoneDeg: 16
+  pitchSmooth: 12
   titleOrbitDegPerSec: 5
   touchYawSensitivity: 0.28
   touchPitchSensitivity: 0.18
+  keyPitchSpeed: 55
+  defaultPitch: 14
   minOrbitPitch: -14
   maxOrbitPitch: 40
+  manualYawHoldSeconds: 1.6
 --- !u!1 &852479065
 GameObject:
   m_ObjectHideFlags: 0
@@ -45565,6 +45571,37 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1000550126}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1510203394
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1510203395}
+  m_Layer: 0
+  m_Name: L4_AbductionDestination
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1510203395
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1510203394}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 6, z: 173.5}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1781966910}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1514404049
 GameObject:
   m_ObjectHideFlags: 0
@@ -53183,6 +53220,56 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: -195}
   m_SizeDelta: {x: 560, y: 52}
   m_Pivot: {x: 0.5, y: 0.5}
+--- !u!1 &1781966908
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1781966910}
+  - component: {fileID: 1781966909}
+  m_Layer: 0
+  m_Name: L4_EscortDirector
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1781966909
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1781966908}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2a69e069eb7da3e479d536ec947748c3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SkyParkour.Level4EscortDirector
+  girl: {fileID: 1292933643}
+  cageObjectToHide: {fileID: 944662934}
+  abductionDestination: {fileID: 1510203395}
+  ambushTriggerZ: 108
+  monsterGrabRadius: 2.35
+--- !u!4 &1781966910
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1781966908}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 1510203395}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1783523475
 GameObject:
   m_ObjectHideFlags: 0
@@ -63718,3 +63805,4 @@ SceneRoots:
   - {fileID: 519916006}
   - {fileID: 474300415}
   - {fileID: 338173201}
+  - {fileID: 1781966910}

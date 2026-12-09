@@ -510,6 +510,12 @@ namespace SkyParkour
                 {
                     monster.TakeStaffHit(transform.forward, CurrentAttackDamage, HasSecretWeapon);
                 }
+                var boss = hits[i].GetComponentInParent<GiantBossMonster>();
+                if (boss != null && boss.IsAlive)
+                {
+                    boss.TakeBossHit(transform.forward, CurrentAttackDamage, HasSecretWeapon);
+                    break;
+                }
             }
         }
 

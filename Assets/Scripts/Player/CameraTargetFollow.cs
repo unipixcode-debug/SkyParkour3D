@@ -17,7 +17,9 @@ namespace SkyParkour
         [SerializeField] private CinemachineCamera titleCamera;
         [SerializeField] private CinemachineCamera gameplayCamera;
         [SerializeField] private float verticalSmooth = 8f;
-        [SerializeField] private float yawSmooth = 3.6f;
+        [SerializeField] private float yawSmooth = 1.6f;
+        [SerializeField] private float maxAutoYawOffset = 30f;
+        [SerializeField] private float yawDeadzoneDeg = 16f;
         [SerializeField] private float pitchSmooth = 12f;
         [SerializeField] private float titleOrbitDegPerSec = 5f;
         [SerializeField] private float touchYawSensitivity = 0.28f;
@@ -114,8 +116,14 @@ namespace SkyParkour
                 }
                 else
                 {
-                    // Smoothly turn camera yaw to follow the direction the player is facing
-                    _targetYaw = player.eulerAngles.y;
+                    // Keep a calm, wide forward view: gently lean up to +-30 deg toward player heading
+                    // instead of whipping 90-180 deg during side-dodges or combat.
+                    float signedHeading = Mathf.DeltaAngle(0f, player.eulerAngles.y);
+                    float absHeading = Mathf.Abs(signedHeading);
+                    float desiredYaw = absHeading <= yawDeadzoneDeg
+                        ? 0f
+                        : Mathf.Clamp(signedHeading * 0.35f, -maxAutoYawOffset, maxAutoYawOffset);
+                    _targetYaw = desiredYaw;
                     _currentYaw = Mathf.LerpAngle(_currentYaw, _targetYaw, 1f - Mathf.Exp(-yawSmooth * dt));
                 }
 

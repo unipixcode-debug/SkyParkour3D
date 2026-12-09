@@ -66,6 +66,50 @@ namespace SkyParkour
         public float CurrentKneeAngle { get; private set; }
         public float CageDoorAngle => _cageDoorOpenAlpha * 115f;
 
+        private bool _isAbducted;
+
+        public void StartAsEscortCompanion(Vector3 startPos)
+        {
+            _isAbducted = false;
+            transform.position = startPos;
+            _prevPos = startPos;
+            CurrentState = GirlState.FollowingHero;
+            _standUpBlend = 1f;
+            ApplyStandBlend(1f);
+        }
+
+        public void SetAbductedPose(Vector3 worldPos)
+        {
+            _isAbducted = true;
+            IsHoldingHands = false;
+            _heroRig?.SetHoldingGirlHand(false);
+            if (handHoldLinkVisual != null) handHoldLinkVisual.gameObject.SetActive(false);
+            transform.position = worldPos;
+            _prevPos = worldPos;
+            ApplyCaptiveSeatedPose(Time.time);
+        }
+
+        public void SetAbductedWaitingAt(Vector3 sanctuaryPos)
+        {
+            _isAbducted = true;
+            IsHoldingHands = false;
+            _heroRig?.SetHoldingGirlHand(false);
+            if (handHoldLinkVisual != null) handHoldLinkVisual.gameObject.SetActive(false);
+            transform.position = sanctuaryPos;
+            _prevPos = sanctuaryPos;
+            CurrentState = GirlState.CaptiveInCage;
+            ApplyCaptiveSeatedPose(Time.time);
+        }
+
+        public void RejoinAfterAbduction()
+        {
+            _isAbducted = false;
+            CurrentState = GirlState.FollowingHero;
+            _standUpBlend = 1f;
+            ApplyStandBlend(1f);
+            _prevPos = transform.position;
+        }
+
         public void WireRigAndCage(
             Transform hipsTf, Transform spineTf, Transform chestTf, Transform headTf,
             Transform lArm, Transform lLowArm, Transform rArm, Transform rLowArm,
@@ -158,6 +202,11 @@ namespace SkyParkour
             if (_player == null || _gameLoop == null || _gameLoop.State != RunState.Running)
             {
                 if (CurrentState == GirlState.CaptiveInCage) ApplyCaptiveSeatedPose(Time.time);
+                return;
+            }
+            if (_isAbducted)
+            {
+                ApplyCaptiveSeatedPose(Time.time);
                 return;
             }
 
