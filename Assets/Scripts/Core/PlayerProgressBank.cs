@@ -22,6 +22,11 @@ namespace SkyParkour
         public const int SilverExchangeCost = 10;
         public const int MaxBonusLives = 10;
 
+        /// <summary>
+        /// In-memory flag so auto-advancing from Level N -> N+1 starts running seamlessly without stopping on the title screen.
+        /// </summary>
+        public static bool AutoStartNextScene { get; set; }
+
         public static int TotalGems
         {
             get => PlayerPrefs.GetInt(GemsKey, 0);

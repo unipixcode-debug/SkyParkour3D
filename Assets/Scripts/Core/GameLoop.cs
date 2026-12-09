@@ -97,6 +97,15 @@ namespace SkyParkour
             State = RunState.Ready;
         }
 
+        private void Start()
+        {
+            if (PlayerProgressBank.AutoStartNextScene)
+            {
+                PlayerProgressBank.AutoStartNextScene = false;
+                StartRun();
+            }
+        }
+
         private void Update()
         {
             var kb = Keyboard.current;
@@ -444,6 +453,21 @@ namespace SkyParkour
             }
 
             SetState(RunState.Won);
+
+            if (nextIndex < SceneManager.sceneCountInBuildSettings)
+            {
+                StartCoroutine(AutoAdvanceNextLevelRoutine(nextIndex));
+            }
+        }
+
+        private System.Collections.IEnumerator AutoAdvanceNextLevelRoutine(int nextBuildIndex)
+        {
+            yield return new WaitForSecondsRealtime(2.2f);
+            if (State == RunState.Won)
+            {
+                PlayerProgressBank.AutoStartNextScene = true;
+                LoadLevelByIndex(nextBuildIndex);
+            }
         }
 
         public void QuitGame()
