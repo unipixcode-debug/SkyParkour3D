@@ -81,15 +81,18 @@ namespace SkyParkour
 
         public void AddOrbitDelta(Vector2 pixelDelta)
         {
+            float sens = PlayerSettingsBank.CameraSensitivity;
+            float ySign = PlayerSettingsBank.InvertCameraY ? 1f : -1f;
+
             if (Mathf.Abs(pixelDelta.x) > 0.001f)
             {
-                _targetYaw += pixelDelta.x * touchYawSensitivity;
+                _targetYaw += pixelDelta.x * touchYawSensitivity * sens;
                 _manualYawTimer = manualYawHoldSeconds;
             }
             if (Mathf.Abs(pixelDelta.y) > 0.001f)
             {
                 _targetPitch = Mathf.Clamp(
-                    _targetPitch - pixelDelta.y * touchPitchSensitivity,
+                    _targetPitch + ySign * pixelDelta.y * touchPitchSensitivity * sens,
                     minOrbitPitch,
                     maxOrbitPitch);
             }

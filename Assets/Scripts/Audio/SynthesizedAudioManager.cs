@@ -58,6 +58,10 @@ namespace SkyParkour
             set
             {
                 musicVolume = Mathf.Clamp01(value);
+                if (Mathf.Abs(PlayerSettingsBank.MusicVolume - musicVolume) > 0.001f)
+                {
+                    PlayerSettingsBank.MusicVolume = musicVolume;
+                }
                 ApplyVolumes();
             }
         }
@@ -68,6 +72,10 @@ namespace SkyParkour
             set
             {
                 sfxVolume = Mathf.Clamp01(value);
+                if (Mathf.Abs(PlayerSettingsBank.SfxVolume - sfxVolume) > 0.001f)
+                {
+                    PlayerSettingsBank.SfxVolume = sfxVolume;
+                }
                 ApplyVolumes();
             }
         }
@@ -102,6 +110,9 @@ namespace SkyParkour
 
             BuildAllClips();
             ResolveMusicClips();
+
+            musicVolume = PlayerSettingsBank.MusicVolume;
+            sfxVolume = PlayerSettingsBank.SfxVolume;
 
             SetMusicMood(MusicMood.Exploration, immediate: true);
             ApplyVolumes();

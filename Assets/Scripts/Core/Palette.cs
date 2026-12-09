@@ -82,6 +82,21 @@ namespace SkyParkour
         public static readonly Color SilverCoin = FromHex("#DCE4F0");
         public static readonly Color ExchangeButtonBg = FromHex("#1D4E6B");
 
+        // Character Selection & Settings UI colors
+        public static readonly Color MaleKnightBlue = FromHex("#2E6FDB");
+        public static readonly Color MaleKnightTrim = FromHex("#C8D8F0");
+        public static readonly Color FemaleOutfitLuna = FromHex("#D9468F");
+        public static readonly Color FemaleHairLuna = FromHex("#3B1F2B");
+        public static readonly Color FemaleOutfitArya = FromHex("#1FA88A");
+        public static readonly Color FemaleHairArya = FromHex("#C88A3B");
+        public static readonly Color FemaleBadgePink = FromHex("#EC4899");
+        public static readonly Color MaleBadgeBlue = FromHex("#3B82F6");
+        public static readonly Color TabActiveBg = FromHex("#2E6FDB");
+        public static readonly Color TabInactiveBg = FromHex("#243352");
+        public static readonly Color CardSelectedBg = FromHex("#2A4A6F");
+        public static readonly Color CardIdleBg = FromHex("#1A263D");
+        public static readonly Color PanelOverlayDim = new Color(0.02f, 0.04f, 0.09f, 0.86f);
+
         private static Color FromHex(string hex)
         {
             if (ColorUtility.TryParseHtmlString(hex, out Color color))

@@ -100,6 +100,9 @@ namespace SkyParkour
         private Coroutine _fadeRoutine;
         private float _displayedGemFill;
         private bool _wasPausedBeforeShop;
+        private SettingsCharacterPanelController _settingsCharacterPanel;
+        private WorldMapPanelController _worldMapPanel;
+        private AdminPanelController _adminPanel;
 
         public GameObject TitlePanel => titlePanel;
         public GameObject HudPanel => hudPanel;
@@ -247,6 +250,9 @@ namespace SkyParkour
             if (audioManager == null) audioManager = FindAnyObjectByType<SynthesizedAudioManager>();
             if (liveManager == null) liveManager = FindAnyObjectByType<LiveServicesManager>();
             if (heroWardrobe == null) heroWardrobe = FindAnyObjectByType<HeroWardrobe>();
+            _settingsCharacterPanel = FindAnyObjectByType<SettingsCharacterPanelController>();
+            _worldMapPanel = FindAnyObjectByType<WorldMapPanelController>();
+            _adminPanel = FindAnyObjectByType<AdminPanelController>();
         }
 
         private void OnEnable()
@@ -383,7 +389,7 @@ namespace SkyParkour
                 }
 
                 var kb = Keyboard.current;
-                if (kb != null && (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame) && (shopPanel == null || !shopPanel.activeSelf))
+                if (kb != null && (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame) && !IsAnyModalOverlayOpen())
                 {
                     OnPlayClicked();
                 }
@@ -436,6 +442,15 @@ namespace SkyParkour
             _milestoneRoutine = null;
         }
 
+        private bool IsAnyModalOverlayOpen()
+        {
+            if (shopPanel != null && shopPanel.activeSelf) return true;
+            if (_settingsCharacterPanel != null && _settingsCharacterPanel.IsOpen) return true;
+            if (_worldMapPanel != null && _worldMapPanel.IsOpen) return true;
+            if (_adminPanel != null && _adminPanel.IsOpen) return true;
+            return false;
+        }
+
         private void OnPlayClicked()
         {
             audioManager?.PlayUiClick();
@@ -447,6 +462,11 @@ namespace SkyParkour
         {
             audioManager?.PlayUiClick();
             gameLoop?.TogglePause();
+            if (audioManager != null)
+            {
+                if (musicSlider != null) musicSlider.SetValueWithoutNotify(audioManager.MusicVolume);
+                if (sfxSlider != null) sfxSlider.SetValueWithoutNotify(audioManager.SfxVolume);
+            }
             RefreshLevelSelectButtons();
         }
 
